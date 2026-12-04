@@ -4,7 +4,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $_SESSION['sent'] = redeem($_POST['item'] ?? '') ? 'Reward redeemed. Enjoy!' : 'You need more stars for that one.';
     go('rewards.php');
 }
-$stars = (int)db()['stars'];
+$c = cur_child(); $stars = (int)$c['stars'];
 $sent = $_SESSION['sent'] ?? ''; unset($_SESSION['sent']);
 child_head('Rewards', 'rewards', 'lav');
 ?>
@@ -25,4 +25,7 @@ child_head('Rewards', 'rewards', 'lav');
     <?php endforeach; ?>
   </form>
 </section>
+<?php if ($c['redeemed']): ?>
+<section class="c-card"><h3>My rewards</h3><p><?= e(implode(', ', array_count_values($c['redeemed']) ? array_map(function ($n, $k) { return $k . ($n > 1 ? ' ×' . $n : ''); }, array_count_values($c['redeemed']), array_keys(array_count_values($c['redeemed']))) : [])) ?></p></section>
+<?php endif; ?>
 <?php child_foot(); ?>

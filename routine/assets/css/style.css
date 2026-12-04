@@ -215,3 +215,59 @@ body.bg-yellow{background:#f8f8b8} body.bg-purple{background:#d8cdf6}
 .done-wrap h1{font-size:2.6rem}
 .done-wrap .eyebrow{color:var(--ind-d)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* ---------- added: full system ---------- */
+.btn.sm{padding:6px 14px;font-size:.8rem}
+.mini-btn{background:#fff;border:1.5px solid var(--rose);color:var(--rose);border-radius:8px;padding:3px 10px;font:inherit;font-size:.75rem;font-weight:700;cursor:pointer}
+.mini-btn:hover{background:var(--rose);color:#fff}
+.inl{margin:0}
+.tab-date{margin-left:auto;display:flex;gap:6px;align-items:center}
+.tab-date input,.filter input{padding:6px 8px;border:1.5px solid var(--pline);border-radius:8px;font:inherit;font-size:.8rem;background:#fff}
+.filter{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin-bottom:12px}
+.filter label{font-size:.8rem;font-weight:600;display:flex;flex-direction:column;gap:4px}
+.p-right a{text-decoration:none;color:inherit}
+.bell{position:relative;font-size:1.1rem}
+.dot{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:var(--rose);color:#fff;font-size:.68rem;font-weight:800;margin-left:6px}
+.bell .dot{position:absolute;top:-8px;right:-12px;margin:0}
+.switcher{margin-bottom:10px}
+.switcher label{display:block;font-size:.72rem;color:var(--mut);margin-left:4px}
+.switcher select{width:100%;margin-top:4px;padding:8px;border:1.5px solid var(--pline);border-radius:9px;font:inherit;background:#fff}
+.child-card.big .card-actions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.card-actions form,.inl-actions form{margin:0}
+.inl-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.child-card .tag-soft{margin-left:6px}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:14px}
+@media(max-width:760px){.kpis{grid-template-columns:repeat(2,1fr)}}
+.kpi{background:#fff;border:1px solid var(--pline);border-radius:12px;padding:12px;text-align:center}
+.kpi strong{display:block;font-size:1.5rem;color:var(--rose-d)}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--pline)}
+th{background:var(--rose-row);font-size:.78rem}
+.bar-w.small{display:inline-block;width:90px;height:8px;margin:0 6px 0 0;vertical-align:middle;background:#f3d3da}
+.note{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid var(--pline);border-radius:12px;padding:12px 16px;margin-bottom:8px}
+.note.unread{border-left:5px solid var(--rose);background:#fff8f9}
+.note strong{display:block;font-weight:600} .note.unread strong{font-weight:800}
+.note-ic{font-size:1.5rem}
+.faq{border-bottom:1px solid var(--pline);padding:8px 0}
+.faq summary{cursor:pointer;font-weight:700}
+.faq p{margin:.5em 0;color:var(--mut)}
+fieldset.q{border:1px solid var(--pline);border-radius:12px;background:#fff;margin:0 0 10px;padding:12px 16px;display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center}
+fieldset.q legend{float:left;width:100%;padding:0;font-weight:600;margin-bottom:6px}
+fieldset.q.miss{border-color:#e05757;background:#fff5f5}
+fieldset.q label{font-weight:600;cursor:pointer}
+.scr-progress{position:sticky;top:0;background:var(--pbg);padding:8px 0;z-index:5}
+.risk{padding:3px 12px;border-radius:99px;font-weight:700;font-size:.8rem}
+.risk-low{background:#dff4e8;color:#1f6b45} .risk-moderate{background:#fff3c4;color:#8a6500} .risk-high{background:#fde0e0;color:#a12b2b}
+.result{display:flex;align-items:center;gap:24px;border-radius:16px;padding:22px 26px;margin-bottom:14px}
+.risk-box-low{background:#dff4e8} .risk-box-moderate{background:#fff3c4} .risk-box-high{background:#fde0e0}
+.score{display:grid;place-items:center;width:110px;height:110px;border-radius:50%;background:#fff;text-align:center;flex:none}
+.score strong{font-size:2.4rem;line-height:1} .score small{display:block}
+.flag-list{padding-left:20px} .flag-list li{margin-bottom:6px}
+.disclaimer{background:var(--rose-row);border-radius:10px;padding:10px 14px;font-size:.85rem}
+.nn small{color:var(--mut);font-weight:600}
+@media print{
+  .p-top,.p-side,.no-print,.tabs,.c-top{display:none!important}
+  .p-shell{display:block} .p-main{padding:0;max-width:none} body.parent{background:#fff}
+  .panel,.kpi{border:1px solid #ccc}
+}

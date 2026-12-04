@@ -58,3 +58,18 @@
     }, 1000);
   }
 })();
+
+/* ---------- Parent: screening progress ---------- */
+(function () {
+  var form = document.getElementById('scrForm');
+  if (!form) return;
+  var bar = document.getElementById('scrBar');
+  var count = document.getElementById('scrCount');
+  function update() {
+    var n = form.querySelectorAll('input[type=radio]:checked').length;
+    count.textContent = n;
+    bar.style.width = (n / 20 * 100) + '%';
+  }
+  form.addEventListener('change', update);
+  update();
+})();

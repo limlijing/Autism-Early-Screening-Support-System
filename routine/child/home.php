@@ -5,7 +5,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'start
     go('task.php');
 }
 $now = current_activity(); $next = $now ? next_activity($now['id']) : null;
-$s = stats(); $c = db()['child'];
+$s = stats(); $c = cur_child();
 $sent = $_SESSION['sent'] ?? ''; unset($_SESSION['sent']);
 child_head('Home', 'home');
 ?>
@@ -15,10 +15,11 @@ child_head('Home', 'home');
   <div>
     <?php if ($now): ?>
     <div class="nn-row">
-      <form method="post" class="nn now">
+      <form method="<?= $now['status'] === 'In Progress' ? 'get' : 'post' ?>" action="<?= $now['status'] === 'In Progress' ? 'task.php' : '' ?>" class="nn now">
         <input type="hidden" name="id" value="<?= $now['id'] ?>">
-        <button name="action" value="<?= $now['status'] === 'In Progress' ? 'resume' : 'start' ?>" <?= $now['status'] === 'In Progress' ? 'formaction="task.php" formmethod="get"' : '' ?>>
+        <button <?= $now['status'] === 'In Progress' ? '' : 'name="action" value="start"' ?>>
           <em class="nn-tag">NOW</em><span class="nn-pic"><?= pic_html($now) ?></span><strong><?= e($now['name']) ?></strong>
+          <small><?= $now['status'] === 'In Progress' ? 'Tap to continue' : 'Tap to start' ?></small>
         </button>
       </form>
       <div class="nn next">
@@ -35,7 +36,7 @@ child_head('Home', 'home');
     <div class="c-card center">
       <div class="mega">🎉</div>
       <h2><?= $s['total'] ? 'All done for today!' : 'No activities yet' ?></h2>
-      <p><?= $s['total'] ? 'You have ⭐ ' . (int)db()['stars'] . ' stars.' : 'Ask your parent to add some.' ?></p>
+      <p><?= $s['total'] ? 'You have ⭐ ' . (int)$c['stars'] . ' stars.' : 'Ask your parent to add some.' ?></p>
     </div>
     <?php endif; ?>
   </div>

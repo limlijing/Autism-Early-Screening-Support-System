@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/includes/store.php';
 if (isset($_GET['reset'])) { $_SESSION['aess'] = seed(); go(BASE . '/index.php'); }
-$child = db()['child'];
+$child = cur_child();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -17,7 +17,7 @@ $child = db()['child'];
   <h1>Who is using the app?</h1>
   <div class="choose-row">
     <a class="big-choice" href="<?= BASE ?>/parent/home.php"><span>👩</span>Parent Mode</a>
-    <a class="big-choice kid" href="<?= BASE ?>/child/home.php"><span>👧</span>Child Mode<small><?= e($child['name']) ?>'s day</small></a>
+    <a class="big-choice kid" href="<?= BASE ?>/child/home.php"><span><?= child_avatar($child) ?></span>Child Mode<small><?= e($child['name']) ?>'s day</small></a>
   </div>
   <a class="reset" href="?reset=1">Reset demo data</a>
 </div>
