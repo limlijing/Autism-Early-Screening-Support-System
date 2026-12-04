@@ -1,75 +1,102 @@
-/* ---------- Parent: drag and drop ordering ---------- */
-(function () {
-  var list = document.getElementById('sortlist');
-  var input = document.getElementById('orderInput');
-  if (!list || !input || typeof Sortable === 'undefined') return;
-  function updateOrder() {
-    var ids = [];
-    list.querySelectorAll('li').forEach(function (li) { ids.push(li.dataset.id); });
-    input.value = ids.join(',');
-  }
-  Sortable.create(list, { handle: '.handle', animation: 150, onEnd: updateOrder });
-  updateOrder();
-})();
+// app.js - small JavaScript for the routine module
 
-/* ---------- Parent: add activity preview ---------- */
-(function () {
-  var tile = document.getElementById('previewTile');
-  if (!tile) return;
-  var icon = document.getElementById('previewIcon');
-  document.querySelectorAll('.presets input').forEach(function (r) {
-    r.addEventListener('change', function () {
-      tile.innerHTML = '<span id="previewIcon"></span>';
-      document.getElementById('previewIcon').textContent = r.value;
-    });
-  });
-  var file = document.getElementById('pictureInput');
-  if (file) file.addEventListener('change', function () {
-    if (file.files && file.files[0]) {
-      tile.innerHTML = '<img alt="" src="' + URL.createObjectURL(file.files[0]) + '">';
+// 1. Customize Routine: drag and drop to change the order (uses the SortableJS library)
+var list = document.getElementById('sortlist');
+var orderInput = document.getElementById('orderInput');
+
+if (list && orderInput) {
+    function updateOrder() {
+        var ids = [];
+        var items = list.getElementsByTagName('li');
+        for (var i = 0; i < items.length; i++) {
+            ids.push(items[i].getAttribute('data-id'));
+        }
+        orderInput.value = ids.join(',');
     }
-  });
-})();
+    Sortable.create(list, { handle: '.handle', animation: 150, onEnd: updateOrder });
+    updateOrder();
+}
 
-/* ---------- Child: visual countdown ---------- */
-(function () {
-  var t = document.getElementById('timer');
-  if (!t) return;
-  var total = parseInt(t.dataset.total, 10);
-  var left = parseInt(t.dataset.remaining, 10);
-  var running = t.dataset.running === '1';
-  var ring = document.getElementById('ring');
-  var text = document.getElementById('timeText');
-  var chip = document.getElementById('timeLeft');
-  var C = 2 * Math.PI * 52;
-  ring.style.strokeDasharray = C;
+// 2. Add Activity / Add Child: show a preview of the picture or icon
+var previewTile = document.getElementById('previewTile');
 
-  function pad(n) { return (n < 10 ? '0' : '') + n; }
-  function draw() {
-    var m = Math.floor(left / 60), s = left % 60;
-    text.textContent = pad(m) + ':' + pad(s);
-    ring.style.strokeDashoffset = C * (1 - (total ? left / total : 0));
-    chip.textContent = left > 0 ? 'Time left: ' + m + ' min ' + s + ' sec' : (running ? 'Time is up. Press I am done when you finish.' : 'Ready when you are');
-  }
-  draw();
-  if (running) {
-    var iv = setInterval(function () {
-      if (left > 0) { left--; draw(); } else { clearInterval(iv); draw(); }
-    }, 1000);
-  }
-})();
+if (previewTile) {
+    var radios = document.querySelectorAll('.presets input');
+    for (var r = 0; r < radios.length; r++) {
+        radios[r].addEventListener('change', function () {
+            previewTile.innerHTML = '<span>' + this.value + '</span>';
+        });
+    }
 
-/* ---------- Parent: screening progress ---------- */
-(function () {
-  var form = document.getElementById('scrForm');
-  if (!form) return;
-  var bar = document.getElementById('scrBar');
-  var count = document.getElementById('scrCount');
-  function update() {
-    var n = form.querySelectorAll('input[type=radio]:checked').length;
-    count.textContent = n;
-    bar.style.width = (n / 20 * 100) + '%';
-  }
-  form.addEventListener('change', update);
-  update();
-})();
+    var fileInput = document.getElementById('pictureInput');
+    if (fileInput) {
+        fileInput.addEventListener('change', function () {
+            if (fileInput.files.length > 0) {
+                previewTile.innerHTML = '<img alt="" src="' + URL.createObjectURL(fileInput.files[0]) + '">';
+            }
+        });
+    }
+}
+
+// 3. Child Mode: countdown timer
+var timer = document.getElementById('timer');
+
+if (timer) {
+    var total = parseInt(timer.getAttribute('data-total'));
+    var left = parseInt(timer.getAttribute('data-remaining'));
+    var running = timer.getAttribute('data-running') == '1';
+    var ring = document.getElementById('ring');
+    var timeText = document.getElementById('timeText');
+    var timeLeft = document.getElementById('timeLeft');
+    var circle = 2 * Math.PI * 52;
+    ring.style.strokeDasharray = circle;
+
+    function twoDigits(n) {
+        if (n < 10) {
+            return '0' + n;
+        }
+        return '' + n;
+    }
+
+    function showTime() {
+        var minutes = Math.floor(left / 60);
+        var seconds = left % 60;
+        timeText.textContent = twoDigits(minutes) + ':' + twoDigits(seconds);
+        ring.style.strokeDashoffset = circle * (1 - left / total);
+        if (left > 0) {
+            timeLeft.textContent = 'Time left: ' + minutes + ' min ' + seconds + ' sec';
+        } else if (running) {
+            timeLeft.textContent = 'Time is up. Press I am done when you finish.';
+        } else {
+            timeLeft.textContent = 'Ready when you are';
+        }
+    }
+
+    showTime();
+    if (running) {
+        var interval = setInterval(function () {
+            if (left > 0) {
+                left = left - 1;
+                showTime();
+            } else {
+                clearInterval(interval);
+            }
+        }, 1000);
+    }
+}
+
+// 4. M-CHAT-R screening: count how many questions are answered
+var screeningForm = document.getElementById('scrForm');
+
+if (screeningForm) {
+    var bar = document.getElementById('scrBar');
+    var counter = document.getElementById('scrCount');
+
+    function countAnswers() {
+        var answered = screeningForm.querySelectorAll('input[type=radio]:checked').length;
+        counter.textContent = answered;
+        bar.style.width = (answered / 20 * 100) + '%';
+    }
+    screeningForm.addEventListener('change', countAnswers);
+    countAnswers();
+}

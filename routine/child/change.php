@@ -1,23 +1,33 @@
 <?php
-require_once __DIR__ . '/../includes/layout.php';
-$now = current_activity();
-if (!$now) go('home.php');
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $pick = $_POST['pick'] ?? '';
-    if (isset(change_options()[$pick])) {
+include '../includes/functions.php';
+
+$now = get_current_activity();
+if ($now == null) {
+    redirect('home.php');
+}
+
+if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+    $pick = post('pick');
+    $options = change_options();
+    if (isset($options[$pick])) {
         add_request($now['id'], 'Change Activity', $pick);
         $_SESSION['sent'] = 'Your request was sent. Please wait for your parent.';
-        go('home.php');
+        redirect('home.php');
     }
 }
-child_head('Change Activity', 'home');
+
+$page_title = 'Change Activity';
+$active = 'home';
+$bg = 'blue';
+include '../includes/child_header.php';
 ?>
 <p class="back"><a href="break.php">← Back to break</a></p>
 <h1>Change Activity</h1>
 <p class="mut">Pick something else you would like to do.</p>
+
 <form method="post" class="pick-grid">
-  <?php foreach (change_options() as $name => $ic): ?>
-    <button class="pick" name="pick" value="<?= e($name) ?>"><span><?= $ic ?></span><strong><?= e($name) ?></strong></button>
-  <?php endforeach; ?>
+  <?php foreach (change_options() as $name => $icon) { ?>
+    <button class="pick" name="pick" value="<?= h($name) ?>"><span><?= $icon ?></span><strong><?= h($name) ?></strong></button>
+  <?php } ?>
 </form>
-<?php child_foot(); ?>
+<?php include '../includes/child_footer.php'; ?>

@@ -1,63 +1,102 @@
 <?php
-require_once __DIR__ . '/../includes/layout.php';
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $dec = $_POST['decision'] ?? '';
-    if (in_array($dec, ['approve', 'dismiss', 'seen'])) {
-        review_request((int)$_POST['id'], $dec);
-        if ($dec === 'approve') flash('Request approved. The routine was updated.');
-        elseif ($dec === 'dismiss') flash('Request dismissed. The routine was not changed.');
-        else flash('Marked as seen.');
+include '../includes/functions.php';
+
+if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+    $decision = post('decision');
+    if ($decision == 'approve' || $decision == 'dismiss' || $decision == 'seen') {
+        review_request((int)post('id'), $decision);
+        if ($decision == 'approve') {
+            set_message('Request approved. The routine was updated.');
+        } elseif ($decision == 'dismiss') {
+            set_message('Request dismissed. The routine was not changed.');
+        } else {
+            set_message('Marked as seen.');
+        }
     }
-    go('requests.php');
+    redirect('requests.php');
 }
-$tab = ($_GET['tab'] ?? '') === 'history' ? 'history' : 'pending';
-$kids = children(); $pending = []; $history = [];
-foreach (array_reverse(db()['requests']) as $r) {
-    if (in_array($r['status'], ['Pending', 'New'])) $pending[] = $r; else $history[] = $r;
+
+$tab = 'pending';
+if (get('tab') == 'history') {
+    $tab = 'history';
 }
-function req_text($r, $kids) {
-    $name = $kids[$r['child_id']]['name'] ?? 'Your child';
-    if ($r['type'] === 'Change Activity') return $name . ' wants to do a different activity (' . strtolower($r['detail'] ?: 'something else') . ').';
-    if ($r['type'] === 'Give Up')         return $name . ' feels tired and wants a break. ' . $r['activity_name'] . ' was skipped.';
+
+// split the requests into pending and history (newest first)
+$pending = array();
+$history = array();
+foreach (array_reverse($_SESSION['requests']) as $r) {
+    if ($r['status'] == 'Pending' || $r['status'] == 'New') {
+        $pending[] = $r;
+    } else {
+        $history[] = $r;
+    }
+}
+
+// builds the sentence shown on the card
+function request_text($r) {
+    $name = $_SESSION['children'][$r['child_id']]['name'];
+    if ($r['type'] == 'Change Activity') {
+        return $name . ' wants to do a different activity (' . strtolower($r['detail']) . ').';
+    } elseif ($r['type'] == 'Give Up') {
+        return $name . ' feels tired and wants a break. ' . $r['activity_name'] . ' was skipped.';
+    }
     return $name . ' needs help with ' . strtolower($r['activity_name']) . '.';
 }
-function req_icon($t) { return $t === 'Change Activity' ? '🍀' : ($t === 'Give Up' ? '😴' : '🆘'); }
-function req_class($t) { return $t === 'Change Activity' ? 'purple' : ($t === 'Give Up' ? 'yellow' : 'red'); }
-parent_head('Change Requests', 'routine', [['Parent Home', 'home.php'], ['Daily Routine', 'routine.php'], ['Change Requests']]);
+
+function request_icon($type) {
+    if ($type == 'Change Activity') { return '🍀'; }
+    if ($type == 'Give Up') { return '😴'; }
+    return '🆘';
+}
+
+function request_color($type) {
+    if ($type == 'Change Activity') { return 'purple'; }
+    if ($type == 'Give Up') { return 'yellow'; }
+    return 'red';
+}
+
+$page_title = 'Change Requests';
+$active = 'routine';
+$crumb = '<a href="home.php">Parent Home</a> / <a href="routine.php">Daily Routine</a> / Change Requests';
+include '../includes/parent_header.php';
 ?>
 <h1 class="pg">Change Requests</h1>
 <div class="tabs">
-  <a class="tab <?= $tab === 'pending' ? 'on' : '' ?>" href="requests.php">Pending (<?= count($pending) ?>)</a>
-  <a class="tab <?= $tab === 'history' ? 'on' : '' ?>" href="requests.php?tab=history">History</a>
+  <a class="tab <?= ($tab == 'pending') ? 'on' : '' ?>" href="requests.php">Pending (<?= count($pending) ?>)</a>
+  <a class="tab <?= ($tab == 'history') ? 'on' : '' ?>" href="requests.php?tab=history">History</a>
 </div>
-<?php if ($tab === 'pending'): ?>
-  <?php if (!$pending): ?><p class="empty">No pending requests. New ones from your child will appear here.</p><?php endif; ?>
+
+<?php if ($tab == 'pending') { ?>
+  <?php if (count($pending) == 0) { ?><p class="empty">No pending requests. New ones from your child will appear here.</p><?php } ?>
   <div class="req-grid">
-  <?php foreach ($pending as $r): ?>
-    <div class="req-card <?= req_class($r['type']) ?>">
-      <span class="req-ic"><?= req_icon($r['type']) ?></span>
+  <?php foreach ($pending as $r) { ?>
+    <div class="req-card <?= request_color($r['type']) ?>">
+      <span class="req-ic"><?= request_icon($r['type']) ?></span>
       <div>
-        <strong><?= e(req_text($r, $kids)) ?></strong><small>Requested at <?= e($r['time']) ?></small>
+        <strong><?= h(request_text($r)) ?></strong>
+        <small>Requested at <?= $r['time'] ?></small>
         <form method="post" class="req-actions">
           <input type="hidden" name="id" value="<?= $r['id'] ?>">
-          <?php if ($r['type'] === 'Change Activity'): ?>
+          <?php if ($r['type'] == 'Change Activity') { ?>
             <button class="btn" name="decision" value="approve">Approve</button>
             <button class="btn light" name="decision" value="dismiss">Not Now</button>
-          <?php else: ?><button class="btn" name="decision" value="seen">Got it</button><?php endif; ?>
+          <?php } else { ?>
+            <button class="btn" name="decision" value="seen">Got it</button>
+          <?php } ?>
         </form>
       </div>
     </div>
-  <?php endforeach; ?>
+  <?php } ?>
   </div>
-<?php else: ?>
-  <?php if (!$history): ?><p class="empty">No past requests yet.</p><?php endif; ?>
+<?php } else { ?>
+  <?php if (count($history) == 0) { ?><p class="empty">No past requests yet.</p><?php } ?>
   <div class="req-grid">
-  <?php foreach ($history as $r): ?>
-    <div class="req-card <?= req_class($r['type']) ?> done">
-      <span class="req-ic"><?= req_icon($r['type']) ?></span>
-      <div><strong><?= e(req_text($r, $kids)) ?></strong><small><?= e($r['created']) ?> · <b><?= e($r['status']) ?></b></small></div>
+  <?php foreach ($history as $r) { ?>
+    <div class="req-card <?= request_color($r['type']) ?> done">
+      <span class="req-ic"><?= request_icon($r['type']) ?></span>
+      <div><strong><?= h(request_text($r)) ?></strong><small><?= $r['created'] ?> · <b><?= $r['status'] ?></b></small></div>
     </div>
-  <?php endforeach; ?>
+  <?php } ?>
   </div>
-<?php endif; ?>
-<?php parent_foot(); ?>
+<?php } ?>
+<?php include '../includes/parent_footer.php'; ?>

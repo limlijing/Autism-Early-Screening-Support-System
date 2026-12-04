@@ -1,31 +1,60 @@
 <?php
-require_once __DIR__ . '/../includes/layout.php';
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $_SESSION['sent'] = redeem($_POST['item'] ?? '') ? 'Reward redeemed. Enjoy!' : 'You need more stars for that one.';
-    go('rewards.php');
+include '../includes/functions.php';
+
+if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+    if (redeem_reward(post('item'))) {
+        $_SESSION['sent'] = 'Reward redeemed. Enjoy!';
+    } else {
+        $_SESSION['sent'] = 'You need more stars for that one.';
+    }
+    redirect('rewards.php');
 }
-$c = cur_child(); $stars = (int)$c['stars'];
-$sent = $_SESSION['sent'] ?? ''; unset($_SESSION['sent']);
-child_head('Rewards', 'rewards', 'lav');
+
+$child = get_active_child();
+$stars = $child['stars'];
+
+$sent = '';
+if (isset($_SESSION['sent'])) {
+    $sent = $_SESSION['sent'];
+    unset($_SESSION['sent']);
+}
+
+$page_title = 'Rewards';
+$active = 'rewards';
+$bg = 'lav';
+include '../includes/child_header.php';
 ?>
-<div class="pg-row"><h1>Rewards</h1><span class="star-chip">⭐ <?= $stars ?> star<?= $stars === 1 ? '' : 's' ?></span></div>
-<?php if ($sent): ?><div class="notice"><?= e($sent) ?></div><?php endif; ?>
+<div class="pg-row"><h1>Rewards</h1><span class="star-chip">⭐ <?= $stars ?> stars</span></div>
+<?php if ($sent != '') { ?><div class="notice"><?= h($sent) ?></div><?php } ?>
+
 <section class="star-banner">
   <span class="big-star">🌟</span>
-  <div><h2>You have <?= $stars ?> star<?= $stars === 1 ? '' : 's' ?>!</h2><p>Keep doing little steps and collect more for your favourite rewards.</p></div>
+  <div>
+    <h2>You have <?= $stars ?> stars!</h2>
+    <p>Keep doing little steps and collect more for your favourite rewards.</p>
+  </div>
 </section>
+
 <section class="c-card">
   <h3>🎁 Reward Shop</h3>
   <form method="post" class="shop">
-    <?php foreach (reward_items() as $key => $it): ?>
+    <?php foreach (reward_list() as $key => $reward) { ?>
       <div class="shop-item">
-        <span class="shop-ic"><?= $it[1] ?></span><strong><?= e($it[0]) ?></strong><small>⭐ <?= $it[2] ?></small>
-        <button class="big-btn indigo sm" name="item" value="<?= $key ?>" <?= $stars < $it[2] ? 'disabled' : '' ?>>Redeem</button>
+        <span class="shop-ic"><?= $reward[1] ?></span>
+        <strong><?= h($reward[0]) ?></strong>
+        <small>⭐ <?= $reward[2] ?></small>
+        <button class="big-btn indigo sm" name="item" value="<?= $key ?>" <?php if ($stars < $reward[2]) { echo 'disabled'; } ?>>Redeem</button>
       </div>
-    <?php endforeach; ?>
+    <?php } ?>
   </form>
 </section>
-<?php if ($c['redeemed']): ?>
-<section class="c-card"><h3>My rewards</h3><p><?= e(implode(', ', array_count_values($c['redeemed']) ? array_map(function ($n, $k) { return $k . ($n > 1 ? ' ×' . $n : ''); }, array_count_values($c['redeemed']), array_keys(array_count_values($c['redeemed']))) : [])) ?></p></section>
-<?php endif; ?>
-<?php child_foot(); ?>
+
+<?php if (count($child['rewards']) > 0) { ?>
+<section class="c-card">
+  <h3>My rewards</h3>
+  <?php foreach ($child['rewards'] as $name) { ?>
+    <p>🎉 <?= h($name) ?></p>
+  <?php } ?>
+</section>
+<?php } ?>
+<?php include '../includes/child_footer.php'; ?>
