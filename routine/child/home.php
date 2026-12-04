@@ -27,7 +27,7 @@ $active = 'home';
 $bg = 'blue';
 include '../includes/child_header.php';
 ?>
-<h1 class="hallo">Hallo <?= h($child['name']) ?> 👋</h1>
+<h1 class="hello">Hello <?= h($child['name']) ?> 👋</h1>
 <?php if ($sent != '') { ?><div class="notice"><?= h($sent) ?></div><?php } ?>
 
 <div class="c-grid">
