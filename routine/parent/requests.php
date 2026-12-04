@@ -1,55 +1,69 @@
 <?php
-require_once __DIR__ . '/../includes/store.php';
+require_once __DIR__ . '/../includes/layout.php';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $d = $_POST['decision'] ?? '';
-    if (in_array($d, ['approve', 'dismiss', 'seen'])) {
-        review_request((int)$_POST['id'], $d);
-        if ($d === 'approve') flash('Request approved. The activity moved to the end of the routine.');
-        elseif ($d === 'dismiss') flash('Request dismissed. The routine was not changed.');
+    $dec = $_POST['decision'] ?? '';
+    if (in_array($dec, ['approve', 'dismiss', 'seen'])) {
+        review_request((int)$_POST['id'], $dec);
+        if ($dec === 'approve') flash('Request approved. The routine was updated.');
+        elseif ($dec === 'dismiss') flash('Request dismissed. The routine was not changed.');
         else flash('Marked as seen.');
     }
     go('requests.php');
 }
-$title = 'Change requests'; $active = 'req';
-require_once __DIR__ . '/../includes/header.php';
+$tab = ($_GET['tab'] ?? '') === 'history' ? 'history' : 'pending';
 $pending = []; $history = [];
 foreach (array_reverse(db()['requests']) as $r) {
     if (in_array($r['status'], ['Pending', 'New'])) $pending[] = $r; else $history[] = $r;
 }
+$name = db()['child']['name'];
+function req_text($r, $name) {
+    if ($r['type'] === 'Change Activity') return $name . ' wants to do a different activity (' . strtolower($r['detail'] ?: 'something else') . ').';
+    if ($r['type'] === 'Give Up')         return $name . ' feels tired and wants a break. ' . $r['activity_name'] . ' was skipped.';
+    return $name . ' needs help with ' . strtolower($r['activity_name']) . '.';
+}
+function req_icon($t) { return $t === 'Change Activity' ? '🍀' : ($t === 'Give Up' ? '😴' : '🆘'); }
+function req_class($t) { return $t === 'Change Activity' ? 'purple' : ($t === 'Give Up' ? 'yellow' : 'red'); }
+
+parent_head('Change Requests', 'routine', [['Parent Home', 'home.php'], ['Daily Routine', 'routine.php'], ['Change Requests']]);
 ?>
-<h1>Requests from <?= e(db()['child']['name']) ?></h1>
+<h1 class="pg">Change Requests</h1>
+<div class="tabs">
+  <a class="tab <?= $tab === 'pending' ? 'on' : '' ?>" href="requests.php">Pending (<?= count($pending) ?>)</a>
+  <a class="tab <?= $tab === 'history' ? 'on' : '' ?>" href="requests.php?tab=history">History</a>
+</div>
 
-<section class="card">
-  <h2>Needs your attention (<?= count($pending) ?>)</h2>
-  <?php if (!$pending): ?><p class="empty">No pending requests.</p><?php endif; ?>
+<?php if ($tab === 'pending'): ?>
+  <?php if (!$pending): ?><p class="empty">No pending requests. New ones from <?= e($name) ?> will appear here.</p><?php endif; ?>
+  <div class="req-grid">
   <?php foreach ($pending as $r): ?>
-    <div class="req">
+    <div class="req-card <?= req_class($r['type']) ?>">
+      <span class="req-ic"><?= req_icon($r['type']) ?></span>
       <div>
-        <strong><?= e($r['type']) ?></strong> &middot; <?= e($r['activity_name']) ?><br>
-        <small class="muted"><?= e($r['created']) ?></small>
+        <strong><?= e(req_text($r, $name)) ?></strong>
+        <small>Requested at <?= e($r['time']) ?></small>
+        <form method="post" class="req-actions">
+          <input type="hidden" name="id" value="<?= $r['id'] ?>">
+          <?php if ($r['type'] === 'Change Activity'): ?>
+            <button class="btn" name="decision" value="approve">Approve</button>
+            <button class="btn light" name="decision" value="dismiss">Not Now</button>
+          <?php else: ?>
+            <button class="btn" name="decision" value="seen">Got it</button>
+          <?php endif; ?>
+        </form>
       </div>
-      <form method="post" class="req-actions">
-        <input type="hidden" name="id" value="<?= $r['id'] ?>">
-        <?php if ($r['type'] === 'Change Activity'): ?>
-          <button class="btn" name="decision" value="approve">Approve</button>
-          <button class="btn ghost" name="decision" value="dismiss">Not now</button>
-        <?php else: ?>
-          <button class="btn" name="decision" value="seen">Got it</button>
-        <?php endif; ?>
-      </form>
     </div>
   <?php endforeach; ?>
-</section>
-
-<section class="card">
-  <h2>History</h2>
-  <?php if (!$history): ?><p class="empty">Nothing here yet.</p><?php endif; ?>
+  </div>
+<?php else: ?>
+  <?php if (!$history): ?><p class="empty">No past requests yet.</p><?php endif; ?>
+  <div class="req-grid">
   <?php foreach ($history as $r): ?>
-    <div class="req done">
-      <div><strong><?= e($r['type']) ?></strong> &middot; <?= e($r['activity_name']) ?><br>
-        <small class="muted"><?= e($r['created']) ?></small></div>
-      <span class="pill"><?= e($r['status']) ?></span>
+    <div class="req-card <?= req_class($r['type']) ?> done">
+      <span class="req-ic"><?= req_icon($r['type']) ?></span>
+      <div><strong><?= e(req_text($r, $name)) ?></strong>
+        <small><?= e($r['created']) ?> · <b><?= e($r['status']) ?></b></small></div>
     </div>
   <?php endforeach; ?>
-</section>
-<?php require __DIR__ . '/../includes/footer.php'; ?>
+  </div>
+<?php endif; ?>
+<?php parent_foot(); ?>

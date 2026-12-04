@@ -1,6 +1,5 @@
 <?php
 require_once __DIR__ . '/includes/store.php';
-// Temporary: reset demo data with index.php?reset=1
 if (isset($_GET['reset'])) { $_SESSION['aess'] = seed(); go(BASE . '/index.php'); }
 $child = db()['child'];
 ?>
@@ -9,16 +8,16 @@ $child = db()['child'];
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AESS Daily Routine</title>
+<title>Early Support</title>
 <link rel="stylesheet" href="<?= BASE ?>/assets/css/style.css">
 </head>
 <body class="landing">
 <div class="choose">
-  <h1>Daily Routine</h1>
-  <p>Who is using the app?</p>
+  <span class="logo big"><b>ES</b><span><strong>Early Support</strong><small>Daily Routine Management</small></span></span>
+  <h1>Who is using the app?</h1>
   <div class="choose-row">
-    <a class="big-choice" href="<?= BASE ?>/parent/dashboard.php"><span>👩‍👧</span>I am a parent</a>
-    <a class="big-choice kid" href="<?= BASE ?>/child/index.php"><span>⭐</span><?= e($child['name']) ?>'s day</a>
+    <a class="big-choice" href="<?= BASE ?>/parent/home.php"><span>👩</span>Parent Mode</a>
+    <a class="big-choice kid" href="<?= BASE ?>/child/home.php"><span>👧</span>Child Mode<small><?= e($child['name']) ?>'s day</small></a>
   </div>
   <a class="reset" href="?reset=1">Reset demo data</a>
 </div>

@@ -3,7 +3,6 @@
   var list = document.getElementById('sortlist');
   var input = document.getElementById('orderInput');
   if (!list || !input || typeof Sortable === 'undefined') return;
-
   function updateOrder() {
     var ids = [];
     list.querySelectorAll('li').forEach(function (li) { ids.push(li.dataset.id); });
@@ -13,7 +12,26 @@
   updateOrder();
 })();
 
-/* ---------- Child: visual timer ---------- */
+/* ---------- Parent: add activity preview ---------- */
+(function () {
+  var tile = document.getElementById('previewTile');
+  if (!tile) return;
+  var icon = document.getElementById('previewIcon');
+  document.querySelectorAll('.presets input').forEach(function (r) {
+    r.addEventListener('change', function () {
+      tile.innerHTML = '<span id="previewIcon"></span>';
+      document.getElementById('previewIcon').textContent = r.value;
+    });
+  });
+  var file = document.getElementById('pictureInput');
+  if (file) file.addEventListener('change', function () {
+    if (file.files && file.files[0]) {
+      tile.innerHTML = '<img alt="" src="' + URL.createObjectURL(file.files[0]) + '">';
+    }
+  });
+})();
+
+/* ---------- Child: visual countdown ---------- */
 (function () {
   var t = document.getElementById('timer');
   if (!t) return;
@@ -22,26 +40,21 @@
   var running = t.dataset.running === '1';
   var ring = document.getElementById('ring');
   var text = document.getElementById('timeText');
+  var chip = document.getElementById('timeLeft');
   var C = 2 * Math.PI * 52;
   ring.style.strokeDasharray = C;
 
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
   function draw() {
     var m = Math.floor(left / 60), s = left % 60;
-    text.textContent = (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+    text.textContent = pad(m) + ':' + pad(s);
     ring.style.strokeDashoffset = C * (1 - (total ? left / total : 0));
-    if (running && left === 0) text.textContent = 'Time is up';
+    chip.textContent = left > 0 ? 'Time left: ' + m + ' min ' + s + ' sec' : (running ? 'Time is up. Press I am done when you finish.' : 'Ready when you are');
   }
   draw();
   if (running) {
     var iv = setInterval(function () {
-      if (left > 0) { left--; draw(); } else { clearInterval(iv); }
+      if (left > 0) { left--; draw(); } else { clearInterval(iv); draw(); }
     }, 1000);
   }
-})();
-
-/* ---------- Child: rest options ---------- */
-(function () {
-  var b = document.getElementById('restBtn');
-  var p = document.getElementById('restPanel');
-  if (b && p) b.addEventListener('click', function () { p.hidden = !p.hidden; });
 })();
