@@ -1,7 +1,7 @@
 <?php
-// functions.php
-// All the data is kept in $_SESSION for now (no database yet).
-// Later on, we can change the code inside these functions to use MySQL.
+// functions.php - Module 3: Daily Routine Management (Parent Mode and Child Mode)
+// The data is kept in $_SESSION for now (no database yet).
+// Later we can change the code inside these functions to use MySQL.
 
 session_start();
 
@@ -62,17 +62,6 @@ function active_class($active, $name) {
     return '';
 }
 
-function initials($name) {
-    $words = explode(' ', trim($name));
-    $result = '';
-    foreach ($words as $word) {
-        if ($word != '') {
-            $result = $result . strtoupper(substr($word, 0, 1));
-        }
-    }
-    return substr($result, 0, 2);
-}
-
 // every new record needs its own id number
 function next_id($name) {
     $id = $_SESSION['next'][$name];
@@ -117,156 +106,56 @@ function icon_list() {
 /* ---------------- starting data ---------------- */
 
 function reset_data() {
-    $_SESSION['version'] = 4;
-    $_SESSION['next'] = array('child' => 2, 'activity' => 1, 'request' => 1, 'note' => 1, 'screening' => 1);
+    $_SESSION['version'] = 5;
+    $_SESSION['next'] = array('activity' => 1, 'request' => 1);
 
-    $_SESSION['parent'] = array(
-        'name' => 'Mrs Lee',
-        'email' => 'mrslee@example.com',
-        'phone' => '012-345 6789',
-        'password' => password_hash('parent123', PASSWORD_DEFAULT)
-    );
+    // TEMPORARY: the parent and the child will come from Module 1
+    // (login and child profile) after Li Jing finishes it.
+    $_SESSION['parent'] = array('id' => 1, 'name' => 'Mrs Lee');
+    $_SESSION['child'] = array('id' => 1, 'name' => 'Lily', 'age' => 5, 'diagnosis' => 'Autism');
 
-    $_SESSION['children'] = array();
-    $_SESSION['children'][1] = array(
-        'id' => 1, 'name' => 'Lily',
-        'dob' => date('Y-m-d', strtotime('-5 years -2 months')),
-        'gender' => 'Female', 'diagnosis' => 'Autism Spectrum Disorder',
-        'notes' => '', 'photo' => '', 'stars' => 0, 'rewards' => array()
-    );
-    $_SESSION['active_child'] = 1;
-
+    // these belong to our module
+    $_SESSION['stars'] = 0;
+    $_SESSION['rewards'] = array();
     $_SESSION['activities'] = array();
     $_SESSION['requests'] = array();
-    $_SESSION['notifications'] = array();
-    $_SESSION['screenings'] = array();
 
-    add_activity(1, 'Wake up', '06:30', 5, '⏰', '', '', today());
-    add_activity(1, 'Brush teeth', '07:00', 3, '🪥', '', '', today());
-    add_activity(1, 'Breakfast', '07:15', 15, '🥣', '', '', today());
-    add_activity(1, 'Get ready for school', '07:45', 10, '🎒', '', '', today());
-    add_activity(1, 'Lunch', '12:00', 30, '🍱', '', '', today());
-
-    add_notification('Welcome! Set up your child\'s routine under Daily Routine.', '👋', 'routine.php');
+    add_activity('Wake up', '06:30', 5, '⏰', '', '', today());
+    add_activity('Brush teeth', '07:00', 3, '🪥', '', '', today());
+    add_activity('Breakfast', '07:15', 15, '🥣', '', '', today());
+    add_activity('Get ready for school', '07:45', 10, '🎒', '', '', today());
+    add_activity('Lunch', '12:00', 30, '🍱', '', '', today());
 }
 
-if (!isset($_SESSION['version']) || $_SESSION['version'] != 4) {
+if (!isset($_SESSION['version']) || $_SESSION['version'] != 5) {
     reset_data();
 }
 
-/* ---------------- parent ---------------- */
+/* ---------------- parent and child (from Module 1 later) ---------------- */
 
 function get_parent() {
     return $_SESSION['parent'];
 }
 
-/* ---------------- children ---------------- */
-
-function get_active_child() {
-    return $_SESSION['children'][$_SESSION['active_child']];
-}
-
-function age_text($dob) {
-    $diff = date_diff(date_create($dob), date_create('today'));
-    if ($diff->y >= 2) {
-        return 'Age ' . $diff->y;
-    }
-    return ($diff->y * 12 + $diff->m) . ' months';
+function get_child() {
+    return $_SESSION['child'];
 }
 
 function child_info($child) {
-    return age_text($child['dob']) . ' • ' . $child['diagnosis'];
-}
-
-// shows the photo if there is one, otherwise an emoji. $folder is the path to the main folder
-function show_avatar($child, $folder = '../') {
-    if ($child['photo'] != '') {
-        return '<img src="' . $folder . 'assets/uploads/' . h($child['photo']) . '" alt="">';
-    }
-    if ($child['gender'] == 'Male') {
-        return '👦';
-    }
-    return '👧';
-}
-
-function add_child($name, $dob, $gender, $diagnosis, $notes, $photo) {
-    $id = next_id('child');
-    $_SESSION['children'][$id] = array(
-        'id' => $id, 'name' => $name, 'dob' => $dob, 'gender' => $gender,
-        'diagnosis' => $diagnosis, 'notes' => $notes, 'photo' => $photo,
-        'stars' => 0, 'rewards' => array()
-    );
-    return $id;
-}
-
-function update_child($id, $name, $dob, $gender, $diagnosis, $notes, $photo) {
-    $_SESSION['children'][$id]['name'] = $name;
-    $_SESSION['children'][$id]['dob'] = $dob;
-    $_SESSION['children'][$id]['gender'] = $gender;
-    $_SESSION['children'][$id]['diagnosis'] = $diagnosis;
-    $_SESSION['children'][$id]['notes'] = $notes;
-    if ($photo != '') {
-        $_SESSION['children'][$id]['photo'] = $photo;
-    }
-}
-
-// returns false if it is the only child left
-function delete_child($id) {
-    if (count($_SESSION['children']) <= 1) {
-        return false;
-    }
-    unset($_SESSION['children'][$id]);
-
-    // remove everything that belongs to this child
-    $lists = array('activities', 'requests', 'screenings');
-    foreach ($lists as $list) {
-        $keep = array();
-        foreach ($_SESSION[$list] as $row) {
-            if ($row['child_id'] != $id) {
-                $keep[] = $row;
-            }
-        }
-        $_SESSION[$list] = $keep;
-    }
-
-    // if we deleted the active child, choose the first one left
-    if ($_SESSION['active_child'] == $id) {
-        foreach ($_SESSION['children'] as $child) {
-            $_SESSION['active_child'] = $child['id'];
-            break;
-        }
-    }
-    return true;
-}
-
-/* ---------------- notifications ---------------- */
-
-function add_notification($text, $icon, $link) {
-    $_SESSION['notifications'][] = array(
-        'id' => next_id('note'), 'text' => $text, 'icon' => $icon,
-        'time' => date('d M Y, h:i A'), 'is_read' => false, 'link' => $link
-    );
-}
-
-function count_unread() {
-    $count = 0;
-    foreach ($_SESSION['notifications'] as $note) {
-        if ($note['is_read'] == false) {
-            $count++;
-        }
-    }
-    return $count;
+    return 'Age ' . $child['age'] . ' • ' . $child['diagnosis'];
 }
 
 /* ---------------- activities ---------------- */
 
-function add_activity($child_id, $name, $time, $duration, $icon, $picture, $instructions, $date) {
+function add_activity($name, $time, $duration, $icon, $picture, $instructions, $date) {
     $id = next_id('activity');
     $_SESSION['activities'][] = array(
-        'id' => $id, 'child_id' => $child_id, 'name' => $name, 'time' => $time,
-        'duration' => $duration, 'icon' => $icon, 'picture' => $picture,
-        'instructions' => $instructions, 'date' => $date,
-        'status' => 'Not Started', 'started_at' => 0, 'got_star' => false
+        'id' => $id,
+        'parent_id' => $_SESSION['parent']['id'],
+        'child_id' => $_SESSION['child']['id'],
+        'name' => $name, 'time' => $time, 'duration' => $duration,
+        'icon' => $icon, 'picture' => $picture, 'instructions' => $instructions,
+        'date' => $date, 'status' => 'Not Started', 'started_at' => 0, 'got_star' => false
     );
     return $id;
 }
@@ -289,13 +178,13 @@ function get_activity($id) {
     return $_SESSION['activities'][$index];
 }
 
-// all activities of the active child between two dates
+// all activities of the child between two dates
 function get_activities_in_range($from, $to) {
     $result = array();
     $date = $from;
     while ($date <= $to) {
         foreach ($_SESSION['activities'] as $activity) {
-            if ($activity['child_id'] == $_SESSION['active_child'] && $activity['date'] == $date) {
+            if ($activity['child_id'] == $_SESSION['child']['id'] && $activity['date'] == $date) {
                 $result[] = $activity;
             }
         }
@@ -362,9 +251,7 @@ function change_status($id, $status) {
     // one star only for each activity
     if ($status == 'Completed' && $_SESSION['activities'][$i]['got_star'] == false) {
         $_SESSION['activities'][$i]['got_star'] = true;
-        $child_id = $_SESSION['activities'][$i]['child_id'];
-        $_SESSION['children'][$child_id]['stars']++;
-        add_notification($_SESSION['children'][$child_id]['name'] . ' completed "' . $_SESSION['activities'][$i]['name'] . '" and earned a star.', '⭐', 'daily.php');
+        $_SESSION['stars']++;
     }
 }
 
@@ -446,8 +333,6 @@ function show_day_tabs($page, $selected) {
 // type is 'Change Activity', 'Give Up' or 'Help'
 function add_request($activity_id, $type, $detail) {
     $activity = get_activity($activity_id);
-    $child_id = $activity['child_id'];
-    $child_name = $_SESSION['children'][$child_id]['name'];
 
     $status = 'New';
     if ($type == 'Change Activity') {
@@ -455,18 +340,11 @@ function add_request($activity_id, $type, $detail) {
     }
 
     $_SESSION['requests'][] = array(
-        'id' => next_id('request'), 'activity_id' => $activity_id, 'child_id' => $child_id,
-        'activity_name' => $activity['name'], 'type' => $type, 'detail' => $detail,
-        'status' => $status, 'time' => date('h:i A'), 'created' => date('d M Y, h:i A')
+        'id' => next_id('request'), 'activity_id' => $activity_id,
+        'child_id' => $activity['child_id'], 'activity_name' => $activity['name'],
+        'type' => $type, 'detail' => $detail, 'status' => $status,
+        'time' => date('h:i A'), 'created' => date('d M Y, h:i A')
     );
-
-    if ($type == 'Help') {
-        add_notification($child_name . ' pressed the HELP button during "' . $activity['name'] . '".', '🆘', 'requests.php');
-    } elseif ($type == 'Give Up') {
-        add_notification($child_name . ' gave up "' . $activity['name'] . '" and needs a break.', '😴', 'requests.php');
-    } else {
-        add_notification($child_name . ' wants to do a different activity (' . strtolower($detail) . ').', '🍀', 'requests.php');
-    }
 }
 
 // $decision is 'approve', 'dismiss' or 'seen'
@@ -486,7 +364,7 @@ function review_request($request_id, $decision) {
                 if (isset($options[$request['detail']])) {
                     $icon = $options[$request['detail']];
                 }
-                $new_id = add_activity($old['child_id'], $request['detail'], date('H:i'), 15, $icon, '', '', $old['date']);
+                $new_id = add_activity($request['detail'], date('H:i'), 15, $icon, '', '', $old['date']);
                 $new_index = find_activity($new_id);
                 $new_activity = $_SESSION['activities'][$new_index];
                 unset($_SESSION['activities'][$new_index]);
@@ -520,115 +398,14 @@ function count_pending() {
 
 function redeem_reward($key) {
     $rewards = reward_list();
-    $child_id = $_SESSION['active_child'];
     if (!isset($rewards[$key])) {
         return false;
     }
     $cost = $rewards[$key][2];
-    if ($_SESSION['children'][$child_id]['stars'] < $cost) {
+    if ($_SESSION['stars'] < $cost) {
         return false;
     }
-    $_SESSION['children'][$child_id]['stars'] = $_SESSION['children'][$child_id]['stars'] - $cost;
-    $_SESSION['children'][$child_id]['rewards'][] = $rewards[$key][0];
-    add_notification($_SESSION['children'][$child_id]['name'] . ' redeemed "' . $rewards[$key][0] . '".', '🎁', 'progress.php');
+    $_SESSION['stars'] = $_SESSION['stars'] - $cost;
+    $_SESSION['rewards'][] = $rewards[$key][0];
     return true;
-}
-
-/* ---------------- M-CHAT-R screening ----------------
-   NOTE: these questions are short paraphrases used as PLACEHOLDERS.
-   Replace them with the official M-CHAT-R wording approved by the NGO.
-   Scoring: questions 2, 5 and 12 are "at risk" when the answer is Yes.
-   All the other questions are "at risk" when the answer is No. */
-
-function get_questions() {
-    return array(
-        1 => 'If you point at something across the room, does your child look at it?',
-        2 => 'Have you ever wondered whether your child might be deaf?',
-        3 => 'Does your child play pretend or make-believe?',
-        4 => 'Does your child like climbing on things?',
-        5 => 'Does your child make unusual finger movements near their eyes?',
-        6 => 'Does your child point with one finger to ask for something?',
-        7 => 'Does your child point with one finger to show you something interesting?',
-        8 => 'Is your child interested in other children?',
-        9 => 'Does your child bring or hold things up to show you?',
-        10 => 'Does your child respond when you call their name?',
-        11 => 'When you smile at your child, do they smile back?',
-        12 => 'Does your child get upset by everyday noises?',
-        13 => 'Does your child walk?',
-        14 => 'Does your child look you in the eye when you talk or play together?',
-        15 => 'Does your child copy what you do?',
-        16 => 'If you turn to look at something, does your child look to see what you are looking at?',
-        17 => 'Does your child try to get you to watch them?',
-        18 => 'Does your child understand you when you ask them to do something without gestures?',
-        19 => 'When something new happens, does your child look at your face to see how you feel?',
-        20 => 'Does your child enjoy movement activities such as swinging or bouncing?'
-    );
-}
-
-// returns the question numbers that count towards the score
-function get_flagged($answers) {
-    $flagged = array();
-    for ($i = 1; $i <= 20; $i++) {
-        $answer = $answers[$i];
-        if ($i == 2 || $i == 5 || $i == 12) {
-            if ($answer == 'yes') {
-                $flagged[] = $i;
-            }
-        } else {
-            if ($answer == 'no') {
-                $flagged[] = $i;
-            }
-        }
-    }
-    return $flagged;
-}
-
-function get_risk($score) {
-    if ($score <= 2) {
-        return 'Low';
-    } elseif ($score <= 7) {
-        return 'Moderate';
-    }
-    return 'High';
-}
-
-function get_advice($risk) {
-    if ($risk == 'Low') {
-        return 'Your child shows few signs at this time. Keep watching their development and screen again if you have new concerns or at the next recommended check-up.';
-    } elseif ($risk == 'Moderate') {
-        return 'Some answers suggest your child may benefit from a follow-up. Book a visit with a clinic or paediatrician so a professional can review the results with you.';
-    }
-    return 'Several answers suggest a higher chance of developmental difficulties. Please arrange a professional developmental assessment as soon as you can. Early support makes a real difference.';
-}
-
-function save_screening($child_id, $answers) {
-    $score = count(get_flagged($answers));
-    $risk = get_risk($score);
-    $id = next_id('screening');
-    $_SESSION['screenings'][] = array(
-        'id' => $id, 'child_id' => $child_id, 'date' => date('Y-m-d H:i'),
-        'answers' => $answers, 'score' => $score, 'risk' => $risk
-    );
-    add_notification('M-CHAT-R screening for ' . $_SESSION['children'][$child_id]['name'] . ' is ready: ' . $risk . ' risk (' . $score . '/20).', '📝', 'screening_result.php?id=' . $id);
-    return $id;
-}
-
-function get_screening($id) {
-    foreach ($_SESSION['screenings'] as $screening) {
-        if ($screening['id'] == $id) {
-            return $screening;
-        }
-    }
-    return null;
-}
-
-// newest first
-function get_child_screenings($child_id) {
-    $result = array();
-    foreach ($_SESSION['screenings'] as $screening) {
-        if ($screening['child_id'] == $child_id) {
-            array_unshift($result, $screening);
-        }
-    }
-    return $result;
 }

@@ -7,7 +7,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && post('action') == 'start') {
     redirect('task.php');
 }
 
-$child = get_active_child();
+$child = get_child();
 $now = get_current_activity();
 $next = null;
 if ($now != null) {
@@ -70,7 +70,7 @@ include '../includes/child_header.php';
       <div class="mega">🎉</div>
       <?php if ($count['total'] > 0) { ?>
         <h2>All done for today!</h2>
-        <p>You have ⭐ <?= $child['stars'] ?> stars.</p>
+        <p>You have ⭐ <?= $_SESSION['stars'] ?> stars.</p>
       <?php } else { ?>
         <h2>No activities yet</h2>
         <p>Ask your parent to add some.</p>

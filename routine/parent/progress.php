@@ -1,7 +1,7 @@
 <?php
 include '../includes/functions.php';
 
-$child = get_active_child();
+$child = get_child();
 $view = 'daily';
 if (get('view') == 'weekly' || get('view') == 'monthly') {
     $view = get('view');
@@ -46,7 +46,7 @@ include '../includes/parent_header.php';
     <h3><?= h($child['name']) ?> · <?= $label ?></h3>
     <div class="ring-chart" style="--p:<?= $count['percent'] ?>"><strong><?= $count['percent'] ?>%</strong></div>
     <p><?= $count['Completed'] ?> / <?= $count['total'] ?> completed</p>
-    <small>⭐ <?= $child['stars'] ?> stars available</small>
+    <small>⭐ <?= $_SESSION['stars'] ?> stars available</small>
   </section>
 
   <section class="panel">

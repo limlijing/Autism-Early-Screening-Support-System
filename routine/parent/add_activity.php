@@ -42,7 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         update_activity($id, $name, $time, $duration, $icon, $picture, $instructions);
         set_message('Activity updated.');
     } else {
-        add_activity($_SESSION['active_child'], $name, $time, $duration, $icon, $picture, $instructions, $date);
+        add_activity($name, $time, $duration, $icon, $picture, $instructions, $date);
         set_message('Activity added.');
     }
     redirect('customise.php?d=' . $date);
