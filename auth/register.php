@@ -49,7 +49,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     <title>Create Your Account | Early Support</title>
 
-    <link rel="stylesheet" href="../assets/css/register.css">
+    <link rel="stylesheet" href="../auth/css/register.css">
 </head>
 
 <body>
@@ -107,7 +107,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             </h1>
 
             <img
-                src="../assets/css/js/images/family-support.png"
+                src="../auth/css/js/images/family-support.png"
                 alt="A family reading a book together"
                 class="family-image"
             >
