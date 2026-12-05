@@ -25,7 +25,7 @@ $child = get_child();
   <h1>Who is using the app?</h1>
   <div class="choose-row">
     <a class="big-choice" href="parent/home.php"><span>👩</span>Parent Mode</a>
-    <a class="big-choice kid" href="child/home.php"><span>👧</span>Child Mode<small><?= h($child['name']) ?>'s day</small></a>
+    <a class="big-choice kid" href="child/home.php"><span><?= show_avatar($child, '') ?></span>Child Mode<small><?= h($child['name']) ?>'s day</small></a>
   </div>
   <a class="reset" href="index.php?reset=1">Reset demo data</a>
 </div>

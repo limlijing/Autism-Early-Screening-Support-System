@@ -1,6 +1,7 @@
 <?php
 // child_header.php - top bar for Child Mode
 // the page must set $page_title, $active and $bg before including this file
+$child = get_child();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -20,7 +21,7 @@
   </nav>
   <div class="c-right">
     <a class="chip-mode" href="../index.php">Child mode</a>
-    <a class="c-avatar" href="home.php">👧</a>
+    <a class="c-avatar" href="home.php"><?= show_avatar($child) ?></a>
   </div>
 </header>
 <main class="c-main">

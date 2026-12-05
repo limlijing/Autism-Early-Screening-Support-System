@@ -16,10 +16,10 @@ $parent = get_parent();
   <span class="logo"><b>ES</b><span><strong>Early Support</strong><small>Autism early screening &amp; support</small></span></span>
   <a class="p-mode" href="../index.php">Parent Mode</a>
   <div class="p-right">
-    <!-- these three are not in our module, the links will be added later -->
+    <!-- Support and the bell are for other modules, the links will be added later -->
     <a href="#">Support</a>
     <a class="bell" href="#">🔔</a>
-    <a class="who" href="#"><i>ML</i> <?= h($parent['name']) ?></a>
+    <a class="who" href="profile.php"><i><?= h(initials($parent['name'])) ?></i> <?= h($parent['name']) ?></a>
   </div>
 </header>
 
@@ -31,9 +31,8 @@ $parent = get_parent();
       <a class="<?= active_class($active, 'routine') ?>" href="routine.php">📅 Daily Routine</a>
       <!-- TODO Module 4 (Sufiyah): Report -->
       <a href="#">📊 Report</a>
-      <!-- TODO Module 1 (Li Jing): My Children and Profile -->
-      <a href="#">👧 My Children</a>
-      <a href="#">👤 Profile</a>
+      <a class="<?= active_class($active, 'children') ?>" href="children.php">👧 My Children</a>
+      <a class="<?= active_class($active, 'profile') ?>" href="profile.php">👤 Profile</a>
       <!-- TODO Module 2 (Farah): Notifications -->
       <a href="#">🔔 Notifications</a>
     </nav>

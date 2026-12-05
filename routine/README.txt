@@ -1,22 +1,25 @@
-MODULE 3 - DAILY ROUTINE MANAGEMENT (Parent Mode + Child Mode)
+DAILY ROUTINE MODULE (Parent Mode + Child Mode), with My Children and Profile pages
 
 How to run: put this folder in C:\laragon\www\routine and open http://localhost/routine
 
 Folders
-  index.php          temporary page to choose Parent Mode or Child Mode (login from Module 1 will replace it)
-  includes/          functions.php (all our data functions) + header/footer files
+  index.php          temporary page to choose Parent Mode or Child Mode (a login page will replace it)
+  includes/          functions.php (all the data functions) + header/footer files
   parent/            Parent Mode pages
   child/             Child Mode pages
-  assets/            css, js, uploads (activity pictures)
+  assets/            css, js, uploads (pictures)
 
-Things to connect when the other modules are ready
-  Module 1 (Li Jing)  - login session, parent and child profile.
-                        In includes/functions.php, reset_data() uses a temporary parent (Mrs Lee) and child (Lily).
-                        Replace get_parent() and get_child() with the logged-in parent and the selected child.
-                        Sidebar links "My Children" and "Profile", and the Home card "Children Profile".
-  Module 2 (Farah)    - M-CHAT-R screening card on parent/home.php, and the Notifications link/bell.
-  Module 4 (Sufiyah)  - Report link in the sidebar of includes/parent_header.php.
-  Every link that waits for another module is written as href="#" with a TODO comment.
+Pages that are finished
+  Parent: Home, Daily Routine, View Routine, Customize Routine, Add/Edit Activity,
+          Change Requests, Progress Monitoring, My Children (add/edit/remove/set active), Profile (info + password)
+  Child:  Home, Task (countdown), Take a Break, Change Activity, Urgent Help, My Tasks, Rewards, You Did It
+
+Still blank (href="#", other modules)
+  M-CHAT-R card on parent/home.php, Report, Notifications, Support, bell icon  -> see the TODO comments in includes/parent_header.php
+
+Things to connect later
+  There is no login yet. reset_data() in includes/functions.php starts with one parent (Mrs Lee)
+  and one child (Lily). When the login is ready, get_parent() should return the logged-in parent
+  and the children list should only show that parent's children (children already store parent_id).
 
 Database later: change the code inside the functions in includes/functions.php to use MySQL.
-Tables from our proposal: daily routine, routine activity, activity progress, activity request, reward.

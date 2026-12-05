@@ -15,9 +15,9 @@ include '../includes/parent_header.php';
 <div class="grid-2">
   <div>
     <section class="panel child-card">
-      <span class="av">👧</span>
+      <span class="av"><?= show_avatar($child) ?></span>
       <div><h3><?= h($child['name']) ?></h3><small><?= h(child_info($child)) ?></small></div>
-      <span class="tag-soft">⭐ <?= $_SESSION['stars'] ?> stars</span>
+      <span class="tag-soft">⭐ <?= $child['stars'] ?> stars</span>
     </section>
 
     <section class="stat-card">

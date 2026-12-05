@@ -10,7 +10,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     redirect('rewards.php');
 }
 
-$stars = $_SESSION['stars'];
+$child = get_child();
+$stars = $child['stars'];
 
 $sent = '';
 if (isset($_SESSION['sent'])) {
@@ -48,10 +49,10 @@ include '../includes/child_header.php';
   </form>
 </section>
 
-<?php if (count($_SESSION['rewards']) > 0) { ?>
+<?php if (count($child['rewards']) > 0) { ?>
 <section class="c-card">
   <h3>My rewards</h3>
-  <?php foreach ($_SESSION['rewards'] as $name) { ?>
+  <?php foreach ($child['rewards'] as $name) { ?>
     <p>🎉 <?= h($name) ?></p>
   <?php } ?>
 </section>

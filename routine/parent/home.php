@@ -18,7 +18,7 @@ include '../includes/parent_header.php';
     <h2>Hello, <?= h($parent['name']) ?>! 👋</h2>
     <p>Let's help <?= h($child['name']) ?> grow and thrive. Today: <?= $today['Completed'] ?>/<?= $today['total'] ?> activities done.</p>
   </div>
-  <div class="banner-art">👧</div>
+  <div class="banner-art"><?= show_avatar($child) ?></div>
 </section>
 
 <div class="rowlinks">
@@ -28,7 +28,6 @@ include '../includes/parent_header.php';
   <!-- our module -->
   <a class="rowlink" href="routine.php"><i>📅</i><span><strong>Daily Routine Management</strong><small>Manage your child's routine</small></span><em>›</em></a>
 
-  <!-- TODO Module 1 (Li Jing): link to the children profile -->
-  <a class="rowlink" href="#"><i>👧</i><span><strong>Children Profile</strong><small>Add or update your children</small></span><em>›</em></a>
+  <a class="rowlink" href="children.php"><i>👧</i><span><strong>Children Profile</strong><small>Add or update your children</small></span><em>›</em></a>
 </div>
 <?php include '../includes/parent_footer.php'; ?>

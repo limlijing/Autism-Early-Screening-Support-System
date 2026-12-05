@@ -106,17 +106,29 @@ function icon_list() {
 /* ---------------- starting data ---------------- */
 
 function reset_data() {
-    $_SESSION['version'] = 5;
-    $_SESSION['next'] = array('activity' => 1, 'request' => 1);
+    $_SESSION['version'] = 6;
+    $_SESSION['next'] = array('child' => 2, 'activity' => 1, 'request' => 1);
 
-    // TEMPORARY: the parent and the child will come from Module 1
-    // (login and child profile) after Li Jing finishes it.
-    $_SESSION['parent'] = array('id' => 1, 'name' => 'Mrs Lee');
-    $_SESSION['child'] = array('id' => 1, 'name' => 'Lily', 'age' => 5, 'diagnosis' => 'Autism');
+    // TEMPORARY: there is no login yet, so we start with one parent (Mrs Lee).
+    // When the login is ready, this will be the parent who logged in.
+    $_SESSION['parent'] = array(
+        'id' => 1,
+        'name' => 'Mrs Lee',
+        'email' => 'mrslee@example.com',
+        'phone' => '012-345 6789',
+        'password' => password_hash('parent123', PASSWORD_DEFAULT)
+    );
 
-    // these belong to our module
-    $_SESSION['stars'] = 0;
-    $_SESSION['rewards'] = array();
+    // the children of this parent. The stars and rewards of each child are kept here too.
+    $_SESSION['children'] = array();
+    $_SESSION['children'][1] = array(
+        'id' => 1, 'parent_id' => 1, 'name' => 'Lily',
+        'dob' => date('Y-m-d', strtotime('-5 years -2 months')),
+        'gender' => 'Female', 'diagnosis' => 'Autism Spectrum Disorder',
+        'notes' => '', 'photo' => '', 'stars' => 0, 'rewards' => array()
+    );
+    $_SESSION['active_child'] = 1;   // the child that is shown in Parent Mode and Child Mode
+
     $_SESSION['activities'] = array();
     $_SESSION['requests'] = array();
 
@@ -127,22 +139,106 @@ function reset_data() {
     add_activity('Lunch', '12:00', 30, '🍱', '', '', today());
 }
 
-if (!isset($_SESSION['version']) || $_SESSION['version'] != 5) {
+if (!isset($_SESSION['version']) || $_SESSION['version'] != 6) {
     reset_data();
 }
 
-/* ---------------- parent and child (from Module 1 later) ---------------- */
+/* ---------------- parent profile ---------------- */
 
 function get_parent() {
     return $_SESSION['parent'];
 }
 
+function initials($name) {
+    $words = explode(' ', trim($name));
+    $result = '';
+    foreach ($words as $word) {
+        if ($word != '') {
+            $result = $result . strtoupper(substr($word, 0, 1));
+        }
+    }
+    return substr($result, 0, 2);
+}
+
+/* ---------------- children ---------------- */
+
+// the child that is chosen as "Active" (the routine pages use this child)
 function get_child() {
-    return $_SESSION['child'];
+    return $_SESSION['children'][$_SESSION['active_child']];
+}
+
+function age_text($dob) {
+    $diff = date_diff(date_create($dob), date_create('today'));
+    if ($diff->y >= 2) {
+        return 'Age ' . $diff->y;
+    }
+    return ($diff->y * 12 + $diff->m) . ' months';
 }
 
 function child_info($child) {
-    return 'Age ' . $child['age'] . ' • ' . $child['diagnosis'];
+    return age_text($child['dob']) . ' • ' . $child['diagnosis'];
+}
+
+// shows the photo if there is one, otherwise an emoji. $folder is the path to the main folder
+function show_avatar($child, $folder = '../') {
+    if ($child['photo'] != '') {
+        return '<img src="' . $folder . 'assets/uploads/' . h($child['photo']) . '" alt="">';
+    }
+    if ($child['gender'] == 'Male') {
+        return '👦';
+    }
+    return '👧';
+}
+
+function add_child($name, $dob, $gender, $diagnosis, $notes, $photo) {
+    $id = next_id('child');
+    $_SESSION['children'][$id] = array(
+        'id' => $id, 'parent_id' => $_SESSION['parent']['id'],
+        'name' => $name, 'dob' => $dob, 'gender' => $gender,
+        'diagnosis' => $diagnosis, 'notes' => $notes, 'photo' => $photo,
+        'stars' => 0, 'rewards' => array()
+    );
+    return $id;
+}
+
+function update_child($id, $name, $dob, $gender, $diagnosis, $notes, $photo) {
+    $_SESSION['children'][$id]['name'] = $name;
+    $_SESSION['children'][$id]['dob'] = $dob;
+    $_SESSION['children'][$id]['gender'] = $gender;
+    $_SESSION['children'][$id]['diagnosis'] = $diagnosis;
+    $_SESSION['children'][$id]['notes'] = $notes;
+    if ($photo != '') {
+        $_SESSION['children'][$id]['photo'] = $photo;
+    }
+}
+
+// returns false if it is the only child left
+function delete_child($id) {
+    if (count($_SESSION['children']) <= 1) {
+        return false;
+    }
+    unset($_SESSION['children'][$id]);
+
+    // remove the routine and requests of this child too
+    $lists = array('activities', 'requests');
+    foreach ($lists as $list) {
+        $keep = array();
+        foreach ($_SESSION[$list] as $row) {
+            if ($row['child_id'] != $id) {
+                $keep[] = $row;
+            }
+        }
+        $_SESSION[$list] = $keep;
+    }
+
+    // if we deleted the active child, choose the first one left
+    if ($_SESSION['active_child'] == $id) {
+        foreach ($_SESSION['children'] as $child) {
+            $_SESSION['active_child'] = $child['id'];
+            break;
+        }
+    }
+    return true;
 }
 
 /* ---------------- activities ---------------- */
@@ -152,7 +248,7 @@ function add_activity($name, $time, $duration, $icon, $picture, $instructions, $
     $_SESSION['activities'][] = array(
         'id' => $id,
         'parent_id' => $_SESSION['parent']['id'],
-        'child_id' => $_SESSION['child']['id'],
+        'child_id' => $_SESSION['active_child'],
         'name' => $name, 'time' => $time, 'duration' => $duration,
         'icon' => $icon, 'picture' => $picture, 'instructions' => $instructions,
         'date' => $date, 'status' => 'Not Started', 'started_at' => 0, 'got_star' => false
@@ -184,7 +280,7 @@ function get_activities_in_range($from, $to) {
     $date = $from;
     while ($date <= $to) {
         foreach ($_SESSION['activities'] as $activity) {
-            if ($activity['child_id'] == $_SESSION['child']['id'] && $activity['date'] == $date) {
+            if ($activity['child_id'] == $_SESSION['active_child'] && $activity['date'] == $date) {
                 $result[] = $activity;
             }
         }
@@ -251,7 +347,8 @@ function change_status($id, $status) {
     // one star only for each activity
     if ($status == 'Completed' && $_SESSION['activities'][$i]['got_star'] == false) {
         $_SESSION['activities'][$i]['got_star'] = true;
-        $_SESSION['stars']++;
+        $child_id = $_SESSION['activities'][$i]['child_id'];
+        $_SESSION['children'][$child_id]['stars']++;
     }
 }
 
@@ -402,10 +499,11 @@ function redeem_reward($key) {
         return false;
     }
     $cost = $rewards[$key][2];
-    if ($_SESSION['stars'] < $cost) {
+    $id = $_SESSION['active_child'];
+    if ($_SESSION['children'][$id]['stars'] < $cost) {
         return false;
     }
-    $_SESSION['stars'] = $_SESSION['stars'] - $cost;
-    $_SESSION['rewards'][] = $rewards[$key][0];
+    $_SESSION['children'][$id]['stars'] = $_SESSION['children'][$id]['stars'] - $cost;
+    $_SESSION['children'][$id]['rewards'][] = $rewards[$key][0];
     return true;
 }

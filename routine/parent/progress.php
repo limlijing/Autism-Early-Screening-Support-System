@@ -46,7 +46,7 @@ include '../includes/parent_header.php';
     <h3><?= h($child['name']) ?> · <?= $label ?></h3>
     <div class="ring-chart" style="--p:<?= $count['percent'] ?>"><strong><?= $count['percent'] ?>%</strong></div>
     <p><?= $count['Completed'] ?> / <?= $count['total'] ?> completed</p>
-    <small>⭐ <?= $_SESSION['stars'] ?> stars available</small>
+    <small>⭐ <?= $child['stars'] ?> stars available</small>
   </section>
 
   <section class="panel">

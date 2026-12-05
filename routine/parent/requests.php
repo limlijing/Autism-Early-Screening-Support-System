@@ -34,7 +34,7 @@ foreach (array_reverse($_SESSION['requests']) as $r) {
 
 // builds the sentence shown on the card
 function request_text($r) {
-    $name = $_SESSION['child']['name'];
+    $name = $_SESSION['children'][$r['child_id']]['name'];
     if ($r['type'] == 'Change Activity') {
         return $name . ' wants to do a different activity (' . strtolower($r['detail']) . ').';
     } elseif ($r['type'] == 'Give Up') {

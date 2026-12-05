@@ -27,7 +27,7 @@ $active = 'home';
 $bg = 'blue';
 include '../includes/child_header.php';
 ?>
-<h1 class="hello">Hello <?= h($child['name']) ?> 👋</h1>
+<h1 class="hallo">Hallo <?= h($child['name']) ?> 👋</h1>
 <?php if ($sent != '') { ?><div class="notice"><?= h($sent) ?></div><?php } ?>
 
 <div class="c-grid">
@@ -70,7 +70,7 @@ include '../includes/child_header.php';
       <div class="mega">🎉</div>
       <?php if ($count['total'] > 0) { ?>
         <h2>All done for today!</h2>
-        <p>You have ⭐ <?= $_SESSION['stars'] ?> stars.</p>
+        <p>You have ⭐ <?= $child['stars'] ?> stars.</p>
       <?php } else { ?>
         <h2>No activities yet</h2>
         <p>Ask your parent to add some.</p>
