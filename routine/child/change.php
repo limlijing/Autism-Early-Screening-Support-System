@@ -6,7 +6,9 @@ if ($now == null) {
     redirect('home.php');
 }
 
-if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+if ($_SERVER['REQUE
+
+ST_METHOD'] == 'POST') {
     $pick = post('pick');
     $options = change_options();
     if (isset($options[$pick])) {
