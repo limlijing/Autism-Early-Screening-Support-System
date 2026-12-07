@@ -1,5 +1,8 @@
-
 <?php
+
+// Connect to AESS MySQL Database
+require_once __DIR__ . '/../includes/db.php';
+
 $errors = [];
 $successMessage = "";
 
@@ -8,35 +11,144 @@ $email = "";
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
+    // Get form input
     $fullName = trim($_POST["full_name"] ?? "");
-    $email = trim($_POST["email"] ?? "");
+    $email = strtolower(trim($_POST["email"] ?? ""));
     $password = $_POST["password"] ?? "";
     $confirmPassword = $_POST["confirm_password"] ?? "";
 
-    // Validate full name
+    // =====================================
+    // 1. VALIDATION
+    // =====================================
+
+    // Validate Full Name
     if ($fullName === "") {
         $errors[] = "Full Name is required.";
     }
 
-    // Validate email
+    // Validate Email
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $errors[] = "Please enter a valid email address.";
     }
 
-    // Validate password
+    // Validate Password
     if (strlen($password) < 8) {
         $errors[] = "Password must contain at least 8 characters.";
     }
 
-    // Confirm password
+    // Confirm Password
     if ($password !== $confirmPassword) {
         $errors[] = "Passwords do not match.";
     }
 
+
+    // =====================================
+    // 2. CHECK DUPLICATE EMAIL
+    // =====================================
+
     if (empty($errors)) {
-        $successMessage =
-            "Your registration information has been validated successfully!";
+
+        try {
+
+            $checkEmail = $pdo->prepare(
+                "SELECT user_id FROM users WHERE email = :email"
+            );
+
+            $checkEmail->execute([
+                ':email' => $email
+            ]);
+
+            if ($checkEmail->fetch()) {
+                $errors[] = "This email address is already registered.";
+            }
+
+        } catch (PDOException $e) {
+
+            error_log($e->getMessage());
+
+            $errors[] = "Unable to check your account. Please try again.";
+
+        }
     }
+
+
+    // =====================================
+    // 3. SAVE PARENT ACCOUNT
+    // =====================================
+
+    if (empty($errors)) {
+
+        try {
+
+            // Start database transaction
+            $pdo->beginTransaction();
+
+            // Hash password before storing
+            $hashedPassword = password_hash(
+                $password,
+                PASSWORD_DEFAULT
+            );
+
+            // Insert account into USERS table
+            $insertUser = $pdo->prepare(
+                "INSERT INTO users
+                (name, email, password_hash)
+                VALUES
+                (:name, :email, :password_hash)"
+            );
+
+            $insertUser->execute([
+                ':name' => $fullName,
+                ':email' => $email,
+                ':password_hash' => $hashedPassword
+            ]);
+
+            // Get automatically generated user_id
+            $userId = $pdo->lastInsertId();
+
+
+            // Insert additional information into PARENTS table
+            $insertParent = $pdo->prepare(
+                "INSERT INTO parents (user_id)
+                VALUES (:user_id)"
+            );
+
+            $insertParent->execute([
+                ':user_id' => $userId
+            ]);
+
+
+            // Save both records
+            $pdo->commit();
+
+            $successMessage =
+                "Your account has been created successfully! " .
+                "Email verification will be completed in the next step.";
+
+            // Clear form values
+            $fullName = "";
+            $email = "";
+
+
+        } catch (PDOException $e) {
+
+            // Undo database changes if something goes wrong
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+
+            error_log($e->getMessage());
+
+            if ($e->getCode() === "23000") {
+                $errors[] = "This email address is already registered.";
+            } else {
+                $errors[] = "Registration failed. Please try again later.";
+            }
+
+        }
+
+    }
+
 }
 ?>
 

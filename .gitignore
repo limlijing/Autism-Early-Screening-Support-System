@@ -1,0 +1,6 @@
+# Local database credentials
+/includes/db.php
+/includes/db_config.php
+/.env
+/.env.*
+!/.env.example
