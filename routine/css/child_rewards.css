@@ -55,3 +55,24 @@
         grid-template-columns: 1fr 1fr;
     }
 }
+
+
+.my-reward {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: #f5f2ff;
+}
+
+.reward-given {
+    color: #2fa36b;
+    font-weight: bold;
+}
+
+.reward-waiting {
+    color: #7d5bd6;
+    font-size: 14px;
+}

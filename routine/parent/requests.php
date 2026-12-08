@@ -13,7 +13,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         } elseif ($decision === "dismiss") {
             setMessage("Request dismissed. The routine was not changed.");
         } else {
-            setMessage("Marked as seen.");
+            setMessage("Done. Thank you!");
         }
     }
     redirect("requests.php");
@@ -46,6 +46,9 @@ function getRequestText($request)
     if ($request["type"] === "Give Up") {
         return $name . " feels tired and wants a break. " . $request["activityName"] . " was skipped.";
     }
+    if ($request["type"] === "Reward") {
+        return $name . " redeemed a reward: " . $request["detail"] . ". Please give it to your child.";
+    }
     return $name . " needs help with " . strtolower($request["activityName"]) . ".";
 }
 
@@ -57,6 +60,9 @@ function getRequestIcon($type)
     if ($type === "Give Up") {
         return "😴";
     }
+    if ($type === "Reward") {
+        return "🎁";
+    }
     return "🆘";
 }
 
@@ -67,6 +73,9 @@ function getRequestColor($type)
     }
     if ($type === "Give Up") {
         return "yellow";
+    }
+    if ($type === "Reward") {
+        return "green";
     }
     return "red";
 }
@@ -104,6 +113,8 @@ include "../includes/parent_header.php";
                         <?php if ($request["type"] === "Change Activity"): ?>
                             <button class="button" name="decision" value="approve">Approve</button>
                             <button class="button button-light" name="decision" value="dismiss">Not Now</button>
+                        <?php elseif ($request["type"] === "Reward"): ?>
+                            <button class="button" name="decision" value="seen">Give reward</button>
                         <?php else: ?>
                             <button class="button" name="decision" value="seen">Got it</button>
                         <?php endif; ?>

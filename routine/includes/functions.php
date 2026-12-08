@@ -558,6 +558,24 @@ function reviewRequest(int $requestId, string $decision)
             }
         } elseif ($decision === "dismiss") {
             $_SESSION["requests"][$key]["status"] = "Dismissed";
+        } elseif ($request["type"] === "Reward") {
+            $_SESSION["requests"][$key]["status"] = "Given";
+
+            // The reward becomes a task at the end of today's list, so the child can enjoy it.
+            // Find the icon of this reward
+            $icon = "🎁";
+            foreach (getRewardList() as $reward) {
+                if ($reward[0] === $request["detail"]) {
+                    $icon = $reward[1];
+                }
+            }
+
+            $newId = addActivity($request["detail"], date("H:i"), 15, $icon, "This is your reward. Enjoy it!", today());
+            $newPosition = findActivity($newId);
+
+            // it belongs to the child who asked, and it does not give another star
+            $_SESSION["activities"][$newPosition]["childId"] = $request["childId"];
+            $_SESSION["activities"][$newPosition]["gotStar"] = true;
         } else {
             $_SESSION["requests"][$key]["status"] = "Seen";
         }
@@ -597,5 +615,31 @@ function redeemReward(string $key)
     }
 
     $_SESSION["children"][$id]["stars"] = $_SESSION["children"][$id]["stars"] - $cost;
+
+    // The parent must give the reward, so we save it as a request
+    $_SESSION["requests"][] = [
+        "id" => getNextId("request"),
+        "activityId" => 0,
+        "childId" => $id,
+        "activityName" => "",
+        "type" => "Reward",
+        "detail" => $rewards[$key][0],
+        "status" => "New",
+        "time" => date("h:i A"),
+        "created" => date("d M Y, h:i A")
+    ];
     return true;
+}
+
+// The rewards that a child redeemed (newest first)
+function getChildRewards(int $childId)
+{
+    $result = [];
+
+    foreach (array_reverse($_SESSION["requests"]) as $request) {
+        if ($request["type"] === "Reward" && $request["childId"] === $childId) {
+            $result[] = $request;
+        }
+    }
+    return $result;
 }
