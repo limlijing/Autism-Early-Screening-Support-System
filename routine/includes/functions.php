@@ -15,19 +15,19 @@ function today()
 }
 
 // Stops users from typing HTML code into our pages
-function h($text)
+function h(string $text)
 {
     return htmlspecialchars($text, ENT_QUOTES, "UTF-8");
 }
 
-function redirect($page)
+function redirect(string $page)
 {
     header("Location: " . $page);
     exit;
 }
 
 // Saves a message to show on the next page
-function setMessage($text, $type = "success")
+function setMessage(string $text, string $type = "success")
 {
     $_SESSION["message"] = $text;
     $_SESSION["messageType"] = $type;
@@ -42,7 +42,7 @@ function showMessage()
     }
 }
 
-function isValidDate($date)
+function isValidDate(string $date)
 {
     return preg_match("/^\d{4}-\d{2}-\d{2}$/", $date) === 1;
 }
@@ -59,7 +59,7 @@ function getSelectedDate()
 }
 
 // Every new record needs its own id number
-function getNextId($name)
+function getNextId(string $name)
 {
     $id = $_SESSION["nextId"][$name];
     $_SESSION["nextId"][$name] = $id + 1;
@@ -68,7 +68,7 @@ function getNextId($name)
 
 // Saves the photo in the images folder.
 // Returns "" if no file was chosen, "error" if the file is not allowed, or the new file name.
-function uploadPhoto($field)
+function uploadPhoto(string $field)
 {
     if (!isset($_FILES[$field]) || $_FILES[$field]["error"] !== UPLOAD_ERR_OK) {
         return "";
@@ -176,7 +176,7 @@ function getParent()
 }
 
 // "Mrs Lee" becomes "ML"
-function getInitials($name)
+function getInitials(string $name)
 {
     $words = explode(" ", trim($name));
     $initials = "";
@@ -198,7 +198,7 @@ function getChild()
     return $_SESSION["children"][$_SESSION["activeChild"]];
 }
 
-function getAge($dob)
+function getAge(string $dob)
 {
     $difference = date_diff(date_create($dob), date_create("today"));
 
@@ -208,14 +208,14 @@ function getAge($dob)
     return ($difference->y * 12 + $difference->m) . " months";
 }
 
-function getChildInfo($child)
+function getChildInfo(array $child)
 {
     return getAge($child["dob"]) . " • " . $child["diagnosis"];
 }
 
 // Shows the photo if there is one, if not shows an emoji.
 // $folder is the path from the page to the main folder.
-function getAvatar($child, $folder = "../")
+function getAvatar(array $child, string $folder = "../")
 {
     if ($child["photo"] !== "") {
         return '<img src="' . $folder . 'images/' . h($child["photo"]) . '" alt="">';
@@ -226,7 +226,7 @@ function getAvatar($child, $folder = "../")
     return "👧";
 }
 
-function addChild($name, $dob, $gender, $diagnosis, $notes, $photo)
+function addChild(string $name, string $dob, string $gender, string $diagnosis, string $notes, string $photo)
 {
     $id = getNextId("child");
 
@@ -245,7 +245,7 @@ function addChild($name, $dob, $gender, $diagnosis, $notes, $photo)
     return $id;
 }
 
-function updateChild($id, $name, $dob, $gender, $diagnosis, $notes, $photo)
+function updateChild(int $id, string $name, string $dob, string $gender, string $diagnosis, string $notes, string $photo)
 {
     $_SESSION["children"][$id]["name"] = $name;
     $_SESSION["children"][$id]["dob"] = $dob;
@@ -260,7 +260,7 @@ function updateChild($id, $name, $dob, $gender, $diagnosis, $notes, $photo)
 }
 
 // Returns false if this is the only child left
-function deleteChild($id)
+function deleteChild(int $id)
 {
     if (count($_SESSION["children"]) <= 1) {
         return false;
@@ -299,7 +299,7 @@ function deleteChild($id)
 
 // ---------- Activities ----------
 
-function addActivity($name, $time, $duration, $icon, $instructions, $date)
+function addActivity(string $name, string $time, int $duration, string $icon, string $instructions, string $date)
 {
     $id = getNextId("activity");
 
@@ -321,7 +321,7 @@ function addActivity($name, $time, $duration, $icon, $instructions, $date)
 }
 
 // Returns the position of the activity in the list, or -1 if it is not found
-function findActivity($id)
+function findActivity(int $id)
 {
     foreach ($_SESSION["activities"] as $position => $activity) {
         if ($activity["id"] === $id) {
@@ -331,7 +331,7 @@ function findActivity($id)
     return -1;
 }
 
-function getActivity($id)
+function getActivity(int $id)
 {
     $position = findActivity($id);
 
@@ -342,7 +342,7 @@ function getActivity($id)
 }
 
 // All activities of the active child between two dates
-function getActivitiesInRange($from, $to)
+function getActivitiesInRange(string $from, string $to)
 {
     $result = [];
     $date = $from;
@@ -358,12 +358,12 @@ function getActivitiesInRange($from, $to)
     return $result;
 }
 
-function getActivities($date)
+function getActivities(string $date)
 {
     return getActivitiesInRange($date, $date);
 }
 
-function deleteActivity($id)
+function deleteActivity(int $id)
 {
     $position = findActivity($id);
 
@@ -374,7 +374,7 @@ function deleteActivity($id)
 }
 
 // $ids is the new order, for example [3, 1, 2]
-function reorderActivities($ids)
+function reorderActivities(array $ids)
 {
     $newList = [];
 
@@ -394,7 +394,7 @@ function reorderActivities($ids)
     $_SESSION["activities"] = $newList;
 }
 
-function changeStatus($id, $status)
+function changeStatus(int $id, string $status)
 {
     $position = findActivity($id);
 
@@ -417,7 +417,7 @@ function changeStatus($id, $status)
 }
 
 // An activity is "open" if the child has not finished it yet
-function isOpen($activity)
+function isOpen(array $activity)
 {
     return $activity["status"] === "Not Started" || $activity["status"] === "In Progress";
 }
@@ -433,7 +433,7 @@ function getCurrentActivity()
     return null;
 }
 
-function getNextActivity($currentId)
+function getNextActivity(int $currentId)
 {
     $foundCurrent = false;
 
@@ -449,7 +449,7 @@ function getNextActivity($currentId)
 }
 
 // Counts the activities by status between two dates
-function countActivities($from, $to)
+function countActivities(string $from, string $to)
 {
     $count = [
         "total" => 0,
@@ -472,7 +472,7 @@ function countActivities($from, $to)
 }
 
 // The Today / Tue 12 / Wed 13 tabs
-function showDayTabs($page, $selectedDate)
+function showDayTabs(string $page, string $selectedDate)
 {
     echo '<div class="tabs">';
 
@@ -498,7 +498,7 @@ function showDayTabs($page, $selectedDate)
 // ---------- Requests from the child ----------
 
 // $type is "Change Activity", "Give Up" or "Help"
-function addRequest($activityId, $type, $detail)
+function addRequest(int $activityId, string $type, string $detail)
 {
     $activity = getActivity($activityId);
 
@@ -522,7 +522,7 @@ function addRequest($activityId, $type, $detail)
 }
 
 // $decision is "approve", "dismiss" or "seen"
-function reviewRequest($requestId, $decision)
+function reviewRequest(int $requestId, string $decision)
 {
     foreach ($_SESSION["requests"] as $key => $request) {
         if ($request["id"] !== $requestId) {
@@ -581,7 +581,7 @@ function countPending()
 // ---------- Rewards ----------
 
 // Returns true if the child had enough stars
-function redeemReward($key)
+function redeemReward(string $key)
 {
     $rewards = getRewardList();
     $id = $_SESSION["activeChild"];
