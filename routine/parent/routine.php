@@ -1,38 +1,64 @@
 <?php
-include '../includes/functions.php';
+include "../includes/functions.php";
 
-$child = get_child();
-$today = count_activities(today(), today());
+$child = getChild();
+$today = countActivities(today(), today());
 
-$page_title = 'Daily Routine Management';
-$active = 'routine';
-$crumb = '<a href="home.php">Parent Home</a> / Daily Routine';
-include '../includes/parent_header.php';
+$pageTitle = "Daily Routine Management";
+$pageCss = "parent_routine.css";
+$active = "routine";
+$breadcrumb = '<a href="home.php">Parent Home</a> / Daily Routine';
+include "../includes/parent_header.php";
 ?>
-<h1 class="pg">Daily Routine Management</h1>
-<p class="sub">Manage your child's routine.</p>
 
-<div class="grid-2">
-  <div>
-    <section class="panel child-card">
-      <span class="av"><?= show_avatar($child) ?></span>
-      <div><h3><?= h($child['name']) ?></h3><small><?= h(child_info($child)) ?></small></div>
-      <span class="tag-soft">⭐ <?= $child['stars'] ?> stars</span>
-    </section>
+<h1>Daily Routine Management</h1>
+<p class="page-subtitle">Manage your child's routine.</p>
 
-    <section class="stat-card">
-      <p>Today's Routine</p>
-      <strong><?= $today['Completed'] ?> / <?= $today['total'] ?></strong>
-      <small>Completed</small>
-      <div class="bar-w"><div class="bar-w-in" style="width:<?= $today['percent'] ?>%"></div></div>
-    </section>
-  </div>
+<div class="two-columns">
 
-  <div class="rowlinks">
-    <a class="rowlink" href="daily.php"><i>📋</i><span><strong>View Routine</strong><small>Check today's activities</small></span><em>›</em></a>
-    <a class="rowlink" href="customise.php"><i>✏️</i><span><strong>Customize Routine</strong><small>Add, edit, remove or reorder activities</small></span><em>›</em></a>
-    <a class="rowlink" href="requests.php"><i>💬</i><span><strong>Change Requests</strong><small>Approve or decline requests (<?= count_pending() ?> waiting)</small></span><em>›</em></a>
-    <a class="rowlink" href="progress.php"><i>📈</i><span><strong>Progress Monitoring</strong><small>Track daily, weekly and monthly progress</small></span><em>›</em></a>
-  </div>
+    <div>
+        <div class="card profile-card">
+            <div class="avatar"><?= getAvatar($child) ?></div>
+            <div class="profile-text">
+                <h3><?= h($child["name"]) ?></h3>
+                <small><?= h(getChildInfo($child)) ?></small>
+            </div>
+            <span class="badge">⭐ <?= $child["stars"] ?> stars</span>
+        </div>
+
+        <div class="progress-card">
+            <p>Today's Routine</p>
+            <strong><?= $today["Completed"] ?> / <?= $today["total"] ?></strong>
+            <small>Completed</small>
+            <div class="progress-bar">
+                <div class="progress-fill" style="width: <?= $today["percent"] ?>%"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="link-list">
+        <a href="daily.php">
+            <span class="link-icon">📋</span>
+            <span class="link-text"><strong>View Routine</strong><small>Check today's activities</small></span>
+            <span>›</span>
+        </a>
+        <a href="customise.php">
+            <span class="link-icon">✏️</span>
+            <span class="link-text"><strong>Customize Routine</strong><small>Add, remove or reorder activities</small></span>
+            <span>›</span>
+        </a>
+        <a href="requests.php">
+            <span class="link-icon">💬</span>
+            <span class="link-text"><strong>Change Requests</strong><small><?= countPending() ?> waiting for your answer</small></span>
+            <span>›</span>
+        </a>
+        <a href="progress.php">
+            <span class="link-icon">📈</span>
+            <span class="link-text"><strong>Progress Monitoring</strong><small>Track daily, weekly and monthly progress</small></span>
+            <span>›</span>
+        </a>
+    </div>
+
 </div>
-<?php include '../includes/parent_footer.php'; ?>
+
+<?php include "../includes/parent_footer.php"; ?>

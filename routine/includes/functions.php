@@ -1,509 +1,601 @@
 <?php
-// functions.php - Module 3: Daily Routine Management (Parent Mode and Child Mode)
-// The data is kept in $_SESSION for now (no database yet).
-// Later we can change the code inside these functions to use MySQL.
+// functions.php
+// Daily Routine Management module (Parent Mode and Child Mode).
+// For now the data is saved in $_SESSION (no database yet).
+// Later we only need to change the code inside these functions to use MySQL.
 
 session_start();
 
-/* ---------------- small helper functions ---------------- */
 
-function today() {
-    return date('Y-m-d');
+// ---------- Small helper functions ----------
+
+function today()
+{
+    return date("Y-m-d");
 }
 
-// h() stops users from typing HTML into our pages
-function h($text) {
-    return htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
+// Stops users from typing HTML code into our pages
+function h($text)
+{
+    return htmlspecialchars($text, ENT_QUOTES, "UTF-8");
 }
 
-function post($name) {
-    if (isset($_POST[$name])) {
-        return trim($_POST[$name]);
-    }
-    return '';
-}
-
-function get($name) {
-    if (isset($_GET[$name])) {
-        return trim($_GET[$name]);
-    }
-    return '';
-}
-
-function redirect($url) {
-    header("Location: " . $url);
+function redirect($page)
+{
+    header("Location: " . $page);
     exit;
 }
 
-function set_message($text, $type = 'ok') {
-    $_SESSION['msg'] = $text;
-    $_SESSION['msg_type'] = $type;
+// Saves a message to show on the next page
+function setMessage($text, $type = "success")
+{
+    $_SESSION["message"] = $text;
+    $_SESSION["messageType"] = $type;
 }
 
-function show_message() {
-    if (isset($_SESSION['msg'])) {
-        echo '<div class="flash ' . $_SESSION['msg_type'] . '">' . h($_SESSION['msg']) . '</div>';
-        unset($_SESSION['msg']);
-        unset($_SESSION['msg_type']);
+function showMessage()
+{
+    if (isset($_SESSION["message"])) {
+        echo '<div class="message message-' . $_SESSION["messageType"] . '">' . h($_SESSION["message"]) . '</div>';
+        unset($_SESSION["message"]);
+        unset($_SESSION["messageType"]);
     }
 }
 
-function valid_date($date, $default) {
-    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+function isValidDate($date)
+{
+    return preg_match("/^\d{4}-\d{2}-\d{2}$/", $date) === 1;
+}
+
+// The date chosen in the tabs (?d=2026-12-08). If there is none, use today.
+function getSelectedDate()
+{
+    $date = $_GET["d"] ?? $_POST["d"] ?? "";
+
+    if (isValidDate($date)) {
         return $date;
     }
-    return $default;
+    return today();
 }
 
-function active_class($active, $name) {
-    if ($active == $name) {
-        return 'on';
-    }
-    return '';
-}
-
-// every new record needs its own id number
-function next_id($name) {
-    $id = $_SESSION['next'][$name];
-    $_SESSION['next'][$name] = $id + 1;
+// Every new record needs its own id number
+function getNextId($name)
+{
+    $id = $_SESSION["nextId"][$name];
+    $_SESSION["nextId"][$name] = $id + 1;
     return $id;
 }
 
-// returns '' if no file, 'error' if the file is not allowed, or the saved file name
-function upload_picture($field) {
-    if (!isset($_FILES[$field]) || $_FILES[$field]['error'] != 0) {
-        return '';
+// Saves the photo in the images folder.
+// Returns "" if no file was chosen, "error" if the file is not allowed, or the new file name.
+function uploadPhoto($field)
+{
+    if (!isset($_FILES[$field]) || $_FILES[$field]["error"] !== UPLOAD_ERR_OK) {
+        return "";
     }
-    $ext = strtolower(pathinfo($_FILES[$field]['name'], PATHINFO_EXTENSION));
-    $allowed = array('jpg', 'jpeg', 'png', 'gif', 'webp');
-    if (!in_array($ext, $allowed) || $_FILES[$field]['size'] > 2000000) {
-        return 'error';
+
+    $extension = strtolower(pathinfo($_FILES[$field]["name"], PATHINFO_EXTENSION));
+    $allowed = ["jpg", "jpeg", "png", "gif", "webp"];
+
+    if (!in_array($extension, $allowed) || $_FILES[$field]["size"] > 2000000) {
+        return "error";
     }
-    $filename = uniqid('img_') . '.' . $ext;
-    move_uploaded_file($_FILES[$field]['tmp_name'], __DIR__ . '/../assets/uploads/' . $filename);
-    return $filename;
+
+    $fileName = uniqid("photo_") . "." . $extension;
+    move_uploaded_file($_FILES[$field]["tmp_name"], __DIR__ . "/../images/" . $fileName);
+    return $fileName;
 }
 
-/* ---------------- fixed lists ---------------- */
 
-function change_options() {
-    return array('Play Puzzle' => '🧩', 'Drawing' => '🎨', 'Listen Music' => '🎵',
-                 'Rest / Quiet Time' => '🌙', 'Read a Book' => '📖', 'Walk Around' => '🚶');
+// ---------- Fixed lists ----------
+
+function getChangeOptions()
+{
+    return [
+        "Play Puzzle" => "🧩",
+        "Drawing" => "🎨",
+        "Listen Music" => "🎵",
+        "Rest / Quiet Time" => "🌙",
+        "Read a Book" => "📖",
+        "Walk Around" => "🚶"
+    ];
 }
 
-// reward key => name, icon, star cost
-function reward_list() {
-    return array('game' => array('Extra Game Time', '🎮', 5),
-                 'story' => array('Extra Story Time', '📖', 3),
-                 'cartoon' => array('Watch Cartoons', '📺', 4),
-                 'sticker' => array('New Toy or Sticker', '🧸', 10));
+// key => [name, icon, star cost]
+function getRewardList()
+{
+    return [
+        "game" => ["Extra Game Time", "🎮", 5],
+        "story" => ["Extra Story Time", "📖", 3],
+        "cartoon" => ["Watch Cartoons", "📺", 4],
+        "sticker" => ["New Toy or Sticker", "🧸", 10]
+    ];
 }
 
-function icon_list() {
-    return array('⏰', '🪥', '🥣', '🎒', '🍱', '🛏️', '🚿', '👕', '📚', '✏️', '🎮', '🧸', '🎨', '🧩', '🎵', '🍎', '⚽', '🚌');
+function getIconList()
+{
+    return ["⏰", "🪥", "🥣", "🎒", "🍱", "🛏️", "🚿", "👕", "📚", "✏️", "🎮", "🧸", "🎨", "🧩", "🎵", "🍎", "⚽", "🚌"];
 }
 
-/* ---------------- starting data ---------------- */
 
-function reset_data() {
-    $_SESSION['version'] = 6;
-    $_SESSION['next'] = array('child' => 2, 'activity' => 1, 'request' => 1);
+// ---------- Starting data ----------
 
-    // TEMPORARY: there is no login yet, so we start with one parent (Mrs Lee).
-    // When the login is ready, this will be the parent who logged in.
-    $_SESSION['parent'] = array(
-        'id' => 1,
-        'name' => 'Mrs Lee',
-        'email' => 'mrslee@example.com',
-        'phone' => '012-345 6789',
-        'password' => password_hash('parent123', PASSWORD_DEFAULT)
-    );
+function resetData()
+{
+    $_SESSION["version"] = 8;
+    $_SESSION["nextId"] = ["child" => 2, "activity" => 1, "request" => 1];
 
-    // the children of this parent. The stars and rewards of each child are kept here too.
-    $_SESSION['children'] = array();
-    $_SESSION['children'][1] = array(
-        'id' => 1, 'parent_id' => 1, 'name' => 'Lily',
-        'dob' => date('Y-m-d', strtotime('-5 years -2 months')),
-        'gender' => 'Female', 'diagnosis' => 'Autism Spectrum Disorder',
-        'notes' => '', 'photo' => '', 'stars' => 0, 'rewards' => array()
-    );
-    $_SESSION['active_child'] = 1;   // the child that is shown in Parent Mode and Child Mode
+    // There is no login yet, so we start with one parent.
+    // Later this will be the parent who logged in.
+    $_SESSION["parent"] = [
+        "id" => 1,
+        "name" => "Mrs Lee",
+        "email" => "mrslee@example.com",
+        "phone" => "012-345 6789",
+        "password" => password_hash("parent123", PASSWORD_DEFAULT)
+    ];
 
-    $_SESSION['activities'] = array();
-    $_SESSION['requests'] = array();
+    // The children of this parent. Stars and rewards of each child are saved here too.
+    $_SESSION["children"] = [];
+    $_SESSION["children"][1] = [
+        "id" => 1,
+        "parentId" => 1,
+        "name" => "Lily",
+        "dob" => date("Y-m-d", strtotime("-5 years -2 months")),
+        "gender" => "Female",
+        "diagnosis" => "Autism Spectrum Disorder",
+        "notes" => "",
+        "photo" => "",
+        "stars" => 0,
+        "rewards" => []
+    ];
 
-    add_activity('Wake up', '06:30', 5, '⏰', '', '', today());
-    add_activity('Brush teeth', '07:00', 3, '🪥', '', '', today());
-    add_activity('Breakfast', '07:15', 15, '🥣', '', '', today());
-    add_activity('Get ready for school', '07:45', 10, '🎒', '', '', today());
-    add_activity('Lunch', '12:00', 30, '🍱', '', '', today());
+    // The child shown in Parent Mode and Child Mode
+    $_SESSION["activeChild"] = 1;
+
+    $_SESSION["activities"] = [];
+    $_SESSION["requests"] = [];
+
+    addActivity("Wake up", "06:30", 5, "⏰", "", today());
+    addActivity("Brush teeth", "07:00", 3, "🪥", "", today());
+    addActivity("Breakfast", "07:15", 15, "🥣", "", today());
+    addActivity("Get ready for school", "07:45", 10, "🎒", "", today());
+    addActivity("Lunch", "12:00", 30, "🍱", "", today());
 }
 
-if (!isset($_SESSION['version']) || $_SESSION['version'] != 6) {
-    reset_data();
+if (!isset($_SESSION["version"]) || $_SESSION["version"] !== 8) {
+    resetData();
 }
 
-/* ---------------- parent profile ---------------- */
 
-function get_parent() {
-    return $_SESSION['parent'];
+// ---------- Parent ----------
+
+function getParent()
+{
+    return $_SESSION["parent"];
 }
 
-function initials($name) {
-    $words = explode(' ', trim($name));
-    $result = '';
+// "Mrs Lee" becomes "ML"
+function getInitials($name)
+{
+    $words = explode(" ", trim($name));
+    $initials = "";
+
     foreach ($words as $word) {
-        if ($word != '') {
-            $result = $result . strtoupper(substr($word, 0, 1));
+        if ($word !== "") {
+            $initials = $initials . strtoupper(substr($word, 0, 1));
         }
     }
-    return substr($result, 0, 2);
+    return substr($initials, 0, 2);
 }
 
-/* ---------------- children ---------------- */
 
-// the child that is chosen as "Active" (the routine pages use this child)
-function get_child() {
-    return $_SESSION['children'][$_SESSION['active_child']];
+// ---------- Children ----------
+
+// The active child (the routine pages show this child)
+function getChild()
+{
+    return $_SESSION["children"][$_SESSION["activeChild"]];
 }
 
-function age_text($dob) {
-    $diff = date_diff(date_create($dob), date_create('today'));
-    if ($diff->y >= 2) {
-        return 'Age ' . $diff->y;
+function getAge($dob)
+{
+    $difference = date_diff(date_create($dob), date_create("today"));
+
+    if ($difference->y >= 2) {
+        return "Age " . $difference->y;
     }
-    return ($diff->y * 12 + $diff->m) . ' months';
+    return ($difference->y * 12 + $difference->m) . " months";
 }
 
-function child_info($child) {
-    return age_text($child['dob']) . ' • ' . $child['diagnosis'];
+function getChildInfo($child)
+{
+    return getAge($child["dob"]) . " • " . $child["diagnosis"];
 }
 
-// shows the photo if there is one, otherwise an emoji. $folder is the path to the main folder
-function show_avatar($child, $folder = '../') {
-    if ($child['photo'] != '') {
-        return '<img src="' . $folder . 'assets/uploads/' . h($child['photo']) . '" alt="">';
+// Shows the photo if there is one, if not shows an emoji.
+// $folder is the path from the page to the main folder.
+function getAvatar($child, $folder = "../")
+{
+    if ($child["photo"] !== "") {
+        return '<img src="' . $folder . 'images/' . h($child["photo"]) . '" alt="">';
     }
-    if ($child['gender'] == 'Male') {
-        return '👦';
+    if ($child["gender"] === "Male") {
+        return "👦";
     }
-    return '👧';
+    return "👧";
 }
 
-function add_child($name, $dob, $gender, $diagnosis, $notes, $photo) {
-    $id = next_id('child');
-    $_SESSION['children'][$id] = array(
-        'id' => $id, 'parent_id' => $_SESSION['parent']['id'],
-        'name' => $name, 'dob' => $dob, 'gender' => $gender,
-        'diagnosis' => $diagnosis, 'notes' => $notes, 'photo' => $photo,
-        'stars' => 0, 'rewards' => array()
-    );
+function addChild($name, $dob, $gender, $diagnosis, $notes, $photo)
+{
+    $id = getNextId("child");
+
+    $_SESSION["children"][$id] = [
+        "id" => $id,
+        "parentId" => $_SESSION["parent"]["id"],
+        "name" => $name,
+        "dob" => $dob,
+        "gender" => $gender,
+        "diagnosis" => $diagnosis,
+        "notes" => $notes,
+        "photo" => $photo,
+        "stars" => 0,
+        "rewards" => []
+    ];
     return $id;
 }
 
-function update_child($id, $name, $dob, $gender, $diagnosis, $notes, $photo) {
-    $_SESSION['children'][$id]['name'] = $name;
-    $_SESSION['children'][$id]['dob'] = $dob;
-    $_SESSION['children'][$id]['gender'] = $gender;
-    $_SESSION['children'][$id]['diagnosis'] = $diagnosis;
-    $_SESSION['children'][$id]['notes'] = $notes;
-    if ($photo != '') {
-        $_SESSION['children'][$id]['photo'] = $photo;
+function updateChild($id, $name, $dob, $gender, $diagnosis, $notes, $photo)
+{
+    $_SESSION["children"][$id]["name"] = $name;
+    $_SESSION["children"][$id]["dob"] = $dob;
+    $_SESSION["children"][$id]["gender"] = $gender;
+    $_SESSION["children"][$id]["diagnosis"] = $diagnosis;
+    $_SESSION["children"][$id]["notes"] = $notes;
+
+    // keep the old photo if no new photo was uploaded
+    if ($photo !== "") {
+        $_SESSION["children"][$id]["photo"] = $photo;
     }
 }
 
-// returns false if it is the only child left
-function delete_child($id) {
-    if (count($_SESSION['children']) <= 1) {
+// Returns false if this is the only child left
+function deleteChild($id)
+{
+    if (count($_SESSION["children"]) <= 1) {
         return false;
     }
-    unset($_SESSION['children'][$id]);
 
-    // remove the routine and requests of this child too
-    $lists = array('activities', 'requests');
-    foreach ($lists as $list) {
-        $keep = array();
-        foreach ($_SESSION[$list] as $row) {
-            if ($row['child_id'] != $id) {
-                $keep[] = $row;
-            }
+    unset($_SESSION["children"][$id]);
+
+    // remove the activities of this child
+    $keep = [];
+    foreach ($_SESSION["activities"] as $activity) {
+        if ($activity["childId"] !== $id) {
+            $keep[] = $activity;
         }
-        $_SESSION[$list] = $keep;
     }
+    $_SESSION["activities"] = $keep;
 
-    // if we deleted the active child, choose the first one left
-    if ($_SESSION['active_child'] == $id) {
-        foreach ($_SESSION['children'] as $child) {
-            $_SESSION['active_child'] = $child['id'];
+    // remove the requests of this child
+    $keep = [];
+    foreach ($_SESSION["requests"] as $request) {
+        if ($request["childId"] !== $id) {
+            $keep[] = $request;
+        }
+    }
+    $_SESSION["requests"] = $keep;
+
+    // if we removed the active child, use the first child that is left
+    if ($_SESSION["activeChild"] === $id) {
+        foreach ($_SESSION["children"] as $child) {
+            $_SESSION["activeChild"] = $child["id"];
             break;
         }
     }
     return true;
 }
 
-/* ---------------- activities ---------------- */
 
-function add_activity($name, $time, $duration, $icon, $picture, $instructions, $date) {
-    $id = next_id('activity');
-    $_SESSION['activities'][] = array(
-        'id' => $id,
-        'parent_id' => $_SESSION['parent']['id'],
-        'child_id' => $_SESSION['active_child'],
-        'name' => $name, 'time' => $time, 'duration' => $duration,
-        'icon' => $icon, 'picture' => $picture, 'instructions' => $instructions,
-        'date' => $date, 'status' => 'Not Started', 'started_at' => 0, 'got_star' => false
-    );
+// ---------- Activities ----------
+
+function addActivity($name, $time, $duration, $icon, $instructions, $date)
+{
+    $id = getNextId("activity");
+
+    $_SESSION["activities"][] = [
+        "id" => $id,
+        "parentId" => $_SESSION["parent"]["id"],
+        "childId" => $_SESSION["activeChild"],
+        "name" => $name,
+        "time" => $time,
+        "duration" => $duration,
+        "icon" => $icon,
+        "instructions" => $instructions,
+        "date" => $date,
+        "status" => "Not Started",
+        "startedAt" => 0,
+        "gotStar" => false
+    ];
     return $id;
 }
 
-// returns the position of the activity in the list, or -1 if not found
-function find_activity($id) {
-    foreach ($_SESSION['activities'] as $index => $activity) {
-        if ($activity['id'] == $id) {
-            return $index;
+// Returns the position of the activity in the list, or -1 if it is not found
+function findActivity($id)
+{
+    foreach ($_SESSION["activities"] as $position => $activity) {
+        if ($activity["id"] === $id) {
+            return $position;
         }
     }
     return -1;
 }
 
-function get_activity($id) {
-    $index = find_activity($id);
-    if ($index == -1) {
+function getActivity($id)
+{
+    $position = findActivity($id);
+
+    if ($position === -1) {
         return null;
     }
-    return $_SESSION['activities'][$index];
+    return $_SESSION["activities"][$position];
 }
 
-// all activities of the child between two dates
-function get_activities_in_range($from, $to) {
-    $result = array();
+// All activities of the active child between two dates
+function getActivitiesInRange($from, $to)
+{
+    $result = [];
     $date = $from;
+
     while ($date <= $to) {
-        foreach ($_SESSION['activities'] as $activity) {
-            if ($activity['child_id'] == $_SESSION['active_child'] && $activity['date'] == $date) {
+        foreach ($_SESSION["activities"] as $activity) {
+            if ($activity["childId"] === $_SESSION["activeChild"] && $activity["date"] === $date) {
                 $result[] = $activity;
             }
         }
-        $date = date('Y-m-d', strtotime($date . ' +1 day'));
+        $date = date("Y-m-d", strtotime($date . " +1 day"));
     }
     return $result;
 }
 
-function get_activities($date) {
-    return get_activities_in_range($date, $date);
+function getActivities($date)
+{
+    return getActivitiesInRange($date, $date);
 }
 
-function update_activity($id, $name, $time, $duration, $icon, $picture, $instructions) {
-    $i = find_activity($id);
-    if ($i == -1) {
-        return;
-    }
-    $_SESSION['activities'][$i]['name'] = $name;
-    $_SESSION['activities'][$i]['time'] = $time;
-    $_SESSION['activities'][$i]['duration'] = $duration;
-    $_SESSION['activities'][$i]['icon'] = $icon;
-    $_SESSION['activities'][$i]['instructions'] = $instructions;
-    if ($picture != '') {
-        $_SESSION['activities'][$i]['picture'] = $picture;
+function deleteActivity($id)
+{
+    $position = findActivity($id);
+
+    if ($position !== -1) {
+        unset($_SESSION["activities"][$position]);
+        $_SESSION["activities"] = array_values($_SESSION["activities"]);
     }
 }
 
-function delete_activity($id) {
-    $i = find_activity($id);
-    if ($i != -1) {
-        unset($_SESSION['activities'][$i]);
-        $_SESSION['activities'] = array_values($_SESSION['activities']);
-    }
-}
+// $ids is the new order, for example [3, 1, 2]
+function reorderActivities($ids)
+{
+    $newList = [];
 
-// $ids is the new order, for example array(3, 1, 2)
-function reorder_activities($ids) {
-    $new_list = array();
     foreach ($ids as $id) {
-        $i = find_activity($id);
-        if ($i != -1) {
-            $new_list[] = $_SESSION['activities'][$i];
-            unset($_SESSION['activities'][$i]);
+        $position = findActivity($id);
+
+        if ($position !== -1) {
+            $newList[] = $_SESSION["activities"][$position];
+            unset($_SESSION["activities"][$position]);
         }
     }
-    // keep the activities that were not in the list (other days)
-    foreach ($_SESSION['activities'] as $activity) {
-        $new_list[] = $activity;
+
+    // keep the other activities (other days) at the end
+    foreach ($_SESSION["activities"] as $activity) {
+        $newList[] = $activity;
     }
-    $_SESSION['activities'] = $new_list;
+    $_SESSION["activities"] = $newList;
 }
 
-function change_status($id, $status) {
-    $i = find_activity($id);
-    if ($i == -1) {
+function changeStatus($id, $status)
+{
+    $position = findActivity($id);
+
+    if ($position === -1) {
         return;
     }
-    $_SESSION['activities'][$i]['status'] = $status;
 
-    if ($status == 'In Progress') {
-        $_SESSION['activities'][$i]['started_at'] = time();
+    $_SESSION["activities"][$position]["status"] = $status;
+
+    if ($status === "In Progress") {
+        $_SESSION["activities"][$position]["startedAt"] = time();
     }
 
-    // one star only for each activity
-    if ($status == 'Completed' && $_SESSION['activities'][$i]['got_star'] == false) {
-        $_SESSION['activities'][$i]['got_star'] = true;
-        $child_id = $_SESSION['activities'][$i]['child_id'];
-        $_SESSION['children'][$child_id]['stars']++;
+    // each activity gives only one star
+    if ($status === "Completed" && $_SESSION["activities"][$position]["gotStar"] === false) {
+        $_SESSION["activities"][$position]["gotStar"] = true;
+        $childId = $_SESSION["activities"][$position]["childId"];
+        $_SESSION["children"][$childId]["stars"]++;
     }
 }
 
-function is_open($activity) {
-    return ($activity['status'] == 'Not Started' || $activity['status'] == 'In Progress');
+// An activity is "open" if the child has not finished it yet
+function isOpen($activity)
+{
+    return $activity["status"] === "Not Started" || $activity["status"] === "In Progress";
 }
 
-// the activity the child should do now (first one that is not finished)
-function get_current_activity() {
-    foreach (get_activities(today()) as $activity) {
-        if (is_open($activity)) {
+// The activity the child should do now (the first one that is not finished)
+function getCurrentActivity()
+{
+    foreach (getActivities(today()) as $activity) {
+        if (isOpen($activity)) {
             return $activity;
         }
     }
     return null;
 }
 
-function get_next_activity($current_id) {
-    $found = false;
-    foreach (get_activities(today()) as $activity) {
-        if ($found && is_open($activity)) {
+function getNextActivity($currentId)
+{
+    $foundCurrent = false;
+
+    foreach (getActivities(today()) as $activity) {
+        if ($foundCurrent && isOpen($activity)) {
             return $activity;
         }
-        if ($activity['id'] == $current_id) {
-            $found = true;
+        if ($activity["id"] === $currentId) {
+            $foundCurrent = true;
         }
     }
     return null;
 }
 
-// counts the statuses between two dates
-function count_activities($from, $to) {
-    $c = array('total' => 0, 'Completed' => 0, 'In Progress' => 0, 'Not Started' => 0, 'Skipped' => 0, 'percent' => 0);
-    $c['days'] = array();
+// Counts the activities by status between two dates
+function countActivities($from, $to)
+{
+    $count = [
+        "total" => 0,
+        "Completed" => 0,
+        "In Progress" => 0,
+        "Not Started" => 0,
+        "Skipped" => 0,
+        "percent" => 0
+    ];
 
-    foreach (get_activities_in_range($from, $to) as $activity) {
-        $d = $activity['date'];
-        if (!isset($c['days'][$d])) {
-            $c['days'][$d] = array('total' => 0, 'Completed' => 0, 'Skipped' => 0);
-        }
-        $c['total']++;
-        $c['days'][$d]['total']++;
-        if (isset($c[$activity['status']])) {
-            $c[$activity['status']]++;
-        }
-        if ($activity['status'] == 'Completed') {
-            $c['days'][$d]['Completed']++;
-        }
-        if ($activity['status'] == 'Skipped') {
-            $c['days'][$d]['Skipped']++;
-        }
+    foreach (getActivitiesInRange($from, $to) as $activity) {
+        $count["total"]++;
+        $count[$activity["status"]]++;
     }
-    if ($c['total'] > 0) {
-        $c['percent'] = round($c['Completed'] / $c['total'] * 100);
+
+    if ($count["total"] > 0) {
+        $count["percent"] = round($count["Completed"] / $count["total"] * 100);
     }
-    return $c;
+    return $count;
 }
 
-function show_day_tabs($page, $selected) {
+// The Today / Tue 12 / Wed 13 tabs
+function showDayTabs($page, $selectedDate)
+{
     echo '<div class="tabs">';
-    $shown = array();
+
     for ($i = 0; $i < 4; $i++) {
-        $d = date('Y-m-d', strtotime('+' . $i . ' day'));
-        $shown[] = $d;
-        $label = ($i == 0) ? 'Today' : date('D j', strtotime($d));
-        $class = ($d == $selected) ? 'tab on' : 'tab';
-        echo '<a class="' . $class . '" href="' . $page . '?d=' . $d . '">' . $label . '</a>';
+        $date = date("Y-m-d", strtotime("+" . $i . " day"));
+
+        $label = date("D j", strtotime($date));
+        if ($i === 0) {
+            $label = "Today";
+        }
+
+        $class = "tab";
+        if ($date === $selectedDate) {
+            $class = "tab active";
+        }
+        echo '<a class="' . $class . '" href="' . $page . '?d=' . $date . '">' . $label . '</a>';
     }
-    if (!in_array($selected, $shown)) {
-        echo '<a class="tab on" href="' . $page . '?d=' . $selected . '">' . date('D j M', strtotime($selected)) . '</a>';
-    }
-    echo '<form class="tab-date" method="get" action="' . $page . '">';
-    echo '<input type="date" name="d" value="' . $selected . '"> <button class="btn ghost sm">Go</button></form>';
+
     echo '</div>';
 }
 
-/* ---------------- requests from the child ---------------- */
 
-// type is 'Change Activity', 'Give Up' or 'Help'
-function add_request($activity_id, $type, $detail) {
-    $activity = get_activity($activity_id);
+// ---------- Requests from the child ----------
 
-    $status = 'New';
-    if ($type == 'Change Activity') {
-        $status = 'Pending';
+// $type is "Change Activity", "Give Up" or "Help"
+function addRequest($activityId, $type, $detail)
+{
+    $activity = getActivity($activityId);
+
+    // only "Change Activity" needs a decision from the parent
+    $status = "New";
+    if ($type === "Change Activity") {
+        $status = "Pending";
     }
 
-    $_SESSION['requests'][] = array(
-        'id' => next_id('request'), 'activity_id' => $activity_id,
-        'child_id' => $activity['child_id'], 'activity_name' => $activity['name'],
-        'type' => $type, 'detail' => $detail, 'status' => $status,
-        'time' => date('h:i A'), 'created' => date('d M Y, h:i A')
-    );
+    $_SESSION["requests"][] = [
+        "id" => getNextId("request"),
+        "activityId" => $activityId,
+        "childId" => $activity["childId"],
+        "activityName" => $activity["name"],
+        "type" => $type,
+        "detail" => $detail,
+        "status" => $status,
+        "time" => date("h:i A"),
+        "created" => date("d M Y, h:i A")
+    ];
 }
 
-// $decision is 'approve', 'dismiss' or 'seen'
-function review_request($request_id, $decision) {
-    foreach ($_SESSION['requests'] as $k => $request) {
-        if ($request['id'] != $request_id) {
+// $decision is "approve", "dismiss" or "seen"
+function reviewRequest($requestId, $decision)
+{
+    foreach ($_SESSION["requests"] as $key => $request) {
+        if ($request["id"] !== $requestId) {
             continue;
         }
-        if ($decision == 'approve') {
-            $_SESSION['requests'][$k]['status'] = 'Approved';
-            $i = find_activity($request['activity_id']);
-            if ($i != -1) {
-                // the new activity takes the place of the old one, the old one moves to the end
-                $old = $_SESSION['activities'][$i];
-                $options = change_options();
-                $icon = '⭐';
-                if (isset($options[$request['detail']])) {
-                    $icon = $options[$request['detail']];
-                }
-                $new_id = add_activity($request['detail'], date('H:i'), 15, $icon, '', '', $old['date']);
-                $new_index = find_activity($new_id);
-                $new_activity = $_SESSION['activities'][$new_index];
-                unset($_SESSION['activities'][$new_index]);
 
-                $old['status'] = 'Not Started';
-                $old['started_at'] = 0;
-                $_SESSION['activities'][$i] = $new_activity;
-                $_SESSION['activities'][] = $old;
-                $_SESSION['activities'] = array_values($_SESSION['activities']);
+        if ($decision === "approve") {
+            $_SESSION["requests"][$key]["status"] = "Approved";
+            $position = findActivity($request["activityId"]);
+
+            if ($position !== -1) {
+                // The new activity takes the place of the old one.
+                // The old one moves to the end of the list.
+                $old = $_SESSION["activities"][$position];
+
+                $options = getChangeOptions();
+                $icon = "⭐";
+                if (isset($options[$request["detail"]])) {
+                    $icon = $options[$request["detail"]];
+                }
+
+                $newId = addActivity($request["detail"], date("H:i"), 15, $icon, "", $old["date"]);
+                $newPosition = findActivity($newId);
+                $newActivity = $_SESSION["activities"][$newPosition];
+                unset($_SESSION["activities"][$newPosition]);
+
+                $old["status"] = "Not Started";
+                $old["startedAt"] = 0;
+
+                $_SESSION["activities"][$position] = $newActivity;
+                $_SESSION["activities"][] = $old;
+                $_SESSION["activities"] = array_values($_SESSION["activities"]);
             }
-        } elseif ($decision == 'dismiss') {
-            $_SESSION['requests'][$k]['status'] = 'Dismissed';
+        } elseif ($decision === "dismiss") {
+            $_SESSION["requests"][$key]["status"] = "Dismissed";
         } else {
-            $_SESSION['requests'][$k]['status'] = 'Seen';
+            $_SESSION["requests"][$key]["status"] = "Seen";
         }
         break;
     }
 }
 
-function count_pending() {
+function countPending()
+{
     $count = 0;
-    foreach ($_SESSION['requests'] as $request) {
-        if ($request['status'] == 'Pending' || $request['status'] == 'New') {
+
+    foreach ($_SESSION["requests"] as $request) {
+        if ($request["status"] === "Pending" || $request["status"] === "New") {
             $count++;
         }
     }
     return $count;
 }
 
-/* ---------------- rewards ---------------- */
 
-function redeem_reward($key) {
-    $rewards = reward_list();
+// ---------- Rewards ----------
+
+// Returns true if the child had enough stars
+function redeemReward($key)
+{
+    $rewards = getRewardList();
+    $id = $_SESSION["activeChild"];
+
     if (!isset($rewards[$key])) {
         return false;
     }
+
     $cost = $rewards[$key][2];
-    $id = $_SESSION['active_child'];
-    if ($_SESSION['children'][$id]['stars'] < $cost) {
+
+    if ($_SESSION["children"][$id]["stars"] < $cost) {
         return false;
     }
-    $_SESSION['children'][$id]['stars'] = $_SESSION['children'][$id]['stars'] - $cost;
-    $_SESSION['children'][$id]['rewards'][] = $rewards[$key][0];
+
+    $_SESSION["children"][$id]["stars"] = $_SESSION["children"][$id]["stars"] - $cost;
     return true;
 }

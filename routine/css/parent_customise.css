@@ -1,0 +1,48 @@
+/* parent_customise.css */
+
+.sort-list {
+    list-style: none;
+}
+
+.sort-list li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 8px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: #fbe9ec;
+}
+
+.sort-text {
+    flex: 1;
+}
+
+.sort-text strong,
+.sort-text small {
+    display: block;
+}
+
+.handle {
+    font-weight: bold;
+    color: #b19aa3;
+    cursor: grab;
+}
+
+.icon-button {
+    padding: 6px;
+    border: none;
+    border-radius: 8px;
+    background: none;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+.icon-button:hover {
+    background: #ffffff;
+}
+
+.add-row {
+    margin-top: 10px;
+    text-align: right;
+}

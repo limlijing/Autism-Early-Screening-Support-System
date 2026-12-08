@@ -1,44 +1,61 @@
 <?php
-// parent_header.php - top bar and side menu for Parent Mode
-// the page must set $page_title and $active before including this file
-$parent = get_parent();
+// parent_header.php - top bar and side menu of Parent Mode.
+// The page must set $pageTitle, $pageCss and $active before including this file.
+$parent = getParent();
 ?>
 <!DOCTYPE html>
 <html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title><?= h($page_title) ?> | Early Support</title>
-<link rel="stylesheet" href="../assets/css/style.css">
-</head>
-<body class="parent">
-<header class="p-top">
-  <span class="logo"><b>ES</b><span><strong>Early Support</strong><small>Autism early screening &amp; support</small></span></span>
-  <a class="p-mode" href="../index.php">Parent Mode</a>
-  <div class="p-right">
-    <!-- Support and the bell are for other modules, the links will be added later -->
-    <a href="#">Support</a>
-    <a class="bell" href="#">🔔</a>
-    <a class="who" href="profile.php"><i><?= h(initials($parent['name'])) ?></i> <?= h($parent['name']) ?></a>
-  </div>
-</header>
 
-<div class="p-shell">
-  <aside class="p-side">
-    <p class="side-h">Your workspace</p>
-    <nav>
-      <a class="<?= active_class($active, 'home') ?>" href="home.php">🏠 Home</a>
-      <a class="<?= active_class($active, 'routine') ?>" href="routine.php">📅 Daily Routine</a>
-      <!-- TODO Module 4 (Sufiyah): Report -->
-      <a href="#">📊 Report</a>
-      <a class="<?= active_class($active, 'children') ?>" href="children.php">👧 My Children</a>
-      <a class="<?= active_class($active, 'profile') ?>" href="profile.php">👤 Profile</a>
-      <!-- TODO Module 2 (Farah): Notifications -->
-      <a href="#">🔔 Notifications</a>
-    </nav>
-    <div class="side-help"><strong>Need support?</strong><small>Visit our help centre.</small>
-      <a href="../child/home.php" target="_blank">Open Child Mode</a></div>
-  </aside>
-  <main class="p-main">
-    <?php if (isset($crumb)) { ?><p class="crumbs no-print"><?= $crumb ?></p><?php } ?>
-    <?php show_message(); ?>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><?= h($pageTitle) ?> | Early Support</title>
+    <link rel="stylesheet" href="../css/common.css">
+    <link rel="stylesheet" href="../css/parent_layout.css">
+    <link rel="stylesheet" href="../css/<?= $pageCss ?>">
+</head>
+
+<body class="parent-page">
+
+    <header class="site-header">
+        <?php include __DIR__ . "/logo.php"; ?>
+
+        <a class="header-mode" href="../index.php">Parent Mode</a>
+
+        <div class="header-links">
+            <!-- Support and the bell are not finished yet -->
+            <a href="#">Support</a>
+            <a href="#">🔔</a>
+            <a href="profile.php">
+                <span class="initials"><?= h(getInitials($parent["name"])) ?></span>
+                <?= h($parent["name"]) ?>
+            </a>
+        </div>
+    </header>
+
+    <div class="layout">
+
+        <aside class="sidebar">
+            <p class="sidebar-title">Your workspace</p>
+
+            <a class="<?= $active === "home" ? "active" : "" ?>" href="home.php">🏠 Home</a>
+            <a class="<?= $active === "routine" ? "active" : "" ?>" href="routine.php">📅 Daily Routine</a>
+            <!-- Report page is not finished yet -->
+            <a href="#">📊 Report</a>
+            <a class="<?= $active === "children" ? "active" : "" ?>" href="children.php">👧 My Children</a>
+            <a class="<?= $active === "profile" ? "active" : "" ?>" href="profile.php">👤 Profile</a>
+            <!-- Notifications page is not finished yet -->
+            <a href="#">🔔 Notifications</a>
+
+            <div class="sidebar-box">
+                <strong>Need support?</strong>
+                <a href="../child/home.php" target="_blank">Open Child Mode</a>
+            </div>
+        </aside>
+
+        <main class="content">
+            <?php if (isset($breadcrumb)): ?>
+                <p class="breadcrumb"><?= $breadcrumb ?></p>
+            <?php endif; ?>
+
+            <?php showMessage(); ?>

@@ -1,37 +1,45 @@
 <?php
-include '../includes/functions.php';
+include "../includes/functions.php";
 
-$now = get_current_activity();
-$sent = (get('sent') == '1');
+$now = getCurrentActivity();
+$helpSent = isset($_GET["sent"]);
 
-if ($_SERVER['REQUEST_METHOD'] == 'POST' && $now != null) {
-    add_request($now['id'], 'Help', '');
-    redirect('help.php?sent=1');
+// The HELP button tells the parent
+if ($_SERVER["REQUEST_METHOD"] === "POST" && $now !== null) {
+    addRequest($now["id"], "Help", "");
+    redirect("help.php?sent=1");
 }
 
-$back_link = 'home.php';
-if ($now != null) {
-    $back_link = 'task.php';
+$backPage = "home.php";
+if ($now !== null) {
+    $backPage = "task.php";
 }
 
-$page_title = 'Urgent help';
-$active = 'home';
-$bg = 'yellow';
-include '../includes/child_header.php';
+$pageTitle = "Urgent help";
+$pageCss = "child_help.css";
+$active = "home";
+$background = "yellow";
+include "../includes/child_header.php";
 ?>
-<p class="back"><a href="<?= $back_link ?>">← Back to controls</a></p>
 
-<div class="help-hero">
-  <div class="phone-circle">📞</div>
-  <div>
-    <h1>URGENT HELP</h1>
-    <?php if ($sent) { ?>
-      <p class="help-done">Help is on the way. Your parent was told.</p>
-      <a class="big-btn indigo inline" href="<?= $back_link ?>">Back</a>
-    <?php } else { ?>
-      <p>You don't have to do this alone.</p>
-      <form method="post"><button class="big-btn white">🔊 HELP</button></form>
-    <?php } ?>
-  </div>
+<p class="back-link"><a href="<?= $backPage ?>">← Back to controls</a></p>
+
+<div class="help-page">
+    <div class="phone">📞</div>
+
+    <div>
+        <h1>URGENT HELP</h1>
+
+        <?php if ($helpSent): ?>
+            <p class="help-done">Help is on the way. Your parent was told.</p>
+            <a class="big-button indigo inline" href="<?= $backPage ?>">Back</a>
+        <?php else: ?>
+            <p class="page-subtitle">You don't have to do this alone.</p>
+            <form method="post">
+                <button class="big-button white">🔊 HELP</button>
+            </form>
+        <?php endif; ?>
+    </div>
 </div>
-<?php include '../includes/child_footer.php'; ?>
+
+<?php include "../includes/child_footer.php"; ?>

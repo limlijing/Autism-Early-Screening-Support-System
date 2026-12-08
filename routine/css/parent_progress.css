@@ -1,0 +1,65 @@
+/* parent_progress.css */
+
+.two-columns {
+    display: grid;
+    grid-template-columns: 1fr 1.5fr;
+    gap: 18px;
+    align-items: start;
+}
+
+.ring {
+    width: 170px;
+    height: 170px;
+    margin: 14px auto;
+    border-radius: 50%;
+    background: conic-gradient(#b8446d calc(var(--percent) * 1%), #f3d3da 0);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.ring strong {
+    width: 128px;
+    height: 128px;
+    border-radius: 50%;
+    background: #ffffff;
+    font-size: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.status-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 8px;
+    padding: 12px 14px;
+    border-radius: 10px;
+}
+
+.status-row strong {
+    flex: 1;
+}
+
+.status-row.green {
+    background: #dff4e8;
+}
+
+.status-row.purple {
+    background: #ece6fb;
+}
+
+.status-row.yellow {
+    background: #fff3c4;
+}
+
+.status-row.red {
+    background: #fde0e0;
+}
+
+@media (max-width: 800px) {
+    .two-columns {
+        grid-template-columns: 1fr;
+    }
+}

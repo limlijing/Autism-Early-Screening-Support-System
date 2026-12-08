@@ -1,33 +1,47 @@
 <?php
-include '../includes/functions.php';
+include "../includes/functions.php";
 
-$parent = get_parent();
-$child = get_child();
-$today = count_activities(today(), today());
+$parent = getParent();
+$child = getChild();
+$today = countActivities(today(), today());
 
-$page_title = 'Parent Home';
-$active = 'home';
-$crumb = 'Parent Home';
-include '../includes/parent_header.php';
+$pageTitle = "Parent Home";
+$pageCss = "parent_home.css";
+$active = "home";
+$breadcrumb = "Parent Home";
+include "../includes/parent_header.php";
 ?>
-<h1 class="pg">Home</h1>
 
-<section class="banner">
-  <div>
-    <p class="eyebrow">Parent home</p>
-    <h2>Hello, <?= h($parent['name']) ?>! 👋</h2>
-    <p>Let's help <?= h($child['name']) ?> grow and thrive. Today: <?= $today['Completed'] ?>/<?= $today['total'] ?> activities done.</p>
-  </div>
-  <div class="banner-art"><?= show_avatar($child) ?></div>
-</section>
+<h1>Home</h1>
 
-<div class="rowlinks">
-  <!-- TODO Module 2 (Farah): link to the M-CHAT-R screening -->
-  <a class="rowlink" href="#"><i>📝</i><span><strong>M-CHAT-R Screening</strong><small>Start or review an early screening</small></span><em>›</em></a>
-
-  <!-- our module -->
-  <a class="rowlink" href="routine.php"><i>📅</i><span><strong>Daily Routine Management</strong><small>Manage your child's routine</small></span><em>›</em></a>
-
-  <a class="rowlink" href="children.php"><i>👧</i><span><strong>Children Profile</strong><small>Add or update your children</small></span><em>›</em></a>
+<div class="banner">
+    <div>
+        <p class="banner-small-title">PARENT HOME</p>
+        <h2>Hello, <?= h($parent["name"]) ?>! 👋</h2>
+        <p>Let's help <?= h($child["name"]) ?> grow and thrive. Today: <?= $today["Completed"] ?>/<?= $today["total"] ?> activities done.</p>
+    </div>
+    <div class="banner-picture"><?= getAvatar($child) ?></div>
 </div>
-<?php include '../includes/parent_footer.php'; ?>
+
+<div class="link-list">
+    <!-- M-CHAT-R screening is not finished yet -->
+    <a href="#">
+        <span class="link-icon">📝</span>
+        <span class="link-text"><strong>M-CHAT-R Screening</strong><small>Start or review an early screening</small></span>
+        <span>›</span>
+    </a>
+
+    <a href="routine.php">
+        <span class="link-icon">📅</span>
+        <span class="link-text"><strong>Daily Routine Management</strong><small>Manage your child's routine</small></span>
+        <span>›</span>
+    </a>
+
+    <a href="children.php">
+        <span class="link-icon">👧</span>
+        <span class="link-text"><strong>Children Profile</strong><small>Add or update your children</small></span>
+        <span>›</span>
+    </a>
+</div>
+
+<?php include "../includes/parent_footer.php"; ?>
