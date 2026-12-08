@@ -107,8 +107,8 @@ $parentName = $_SESSION["parent_name"] ?? "XXXXX";
             </p>
 
 
-            <a href="parent_home.php" class="skip-link">
-                Skip →
+           <a href="../routine/parent/home.php" class="skip-link">
+            Skip →
             </a>
 
         </section>

@@ -4,3 +4,20 @@
 /.env
 /.env.*
 !/.env.example
+
+# Private configuration
+/includes/config.php
+/includes/db.php
+/includes/db_config.php
+
+# Environment files
+/.env
+/.env.*
+!/.env.example
+
+# Composer dependencies
+/vendor/
+
+# Temporary testing files
+/test_email.php
+/setup_admin.php

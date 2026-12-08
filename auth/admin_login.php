@@ -1,33 +1,105 @@
 
 <?php
+
 session_start();
 
+require_once __DIR__ . '/../includes/db.php';
+
 $errors = [];
-$username = "";
 $loginMessage = "";
+$username = "";
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
+    // Get form input
     $username = trim($_POST["username"] ?? "");
     $password = $_POST["password"] ?? "";
 
-    // Validate username
-    if (empty($username)) {
+    // =====================================
+    // 1. VALIDATION
+    // =====================================
+
+    if ($username === "") {
         $errors[] = "Username is required.";
     }
 
-    // Validate password
-    if (empty($password)) {
+    if ($password === "") {
         $errors[] = "Password is required.";
     }
 
-    // Temporary validation only.
-    // Actual administrator authentication will use MySQL later.
+
+    // =====================================
+    // 2. VERIFY ADMIN ACCOUNT
+    // =====================================
+
     if (empty($errors)) {
-        $loginMessage = "Login form submitted successfully. Database authentication will be connected next.";
+
+        try {
+
+            // Find admin account and its password hash
+            $stmt = $pdo->prepare(
+                "SELECT
+                    u.user_id,
+                    u.name,
+                    u.password_hash,
+                    u.is_active,
+                    a.username,
+                    a.admin_role
+                 FROM administrators a
+                 INNER JOIN users u
+                    ON a.user_id = u.user_id
+                 WHERE a.username = :username
+                 LIMIT 1"
+            );
+
+            $stmt->execute([
+                ':username' => $username
+            ]);
+
+            $admin = $stmt->fetch();
+
+
+            // Check username and password
+            if (
+                $admin &&
+                password_verify($password, $admin["password_hash"]) &&
+                (int)$admin["is_active"] === 1
+            ) {
+
+                // Regenerate session ID after login
+                session_regenerate_id(true);
+
+                // Save admin session
+                $_SESSION["admin_id"] = $admin["user_id"];
+                $_SESSION["admin_name"] = $admin["name"];
+                $_SESSION["admin_username"] = $admin["username"];
+                $_SESSION["admin_role"] = $admin["admin_role"];
+                $_SESSION["user_type"] = "admin";
+
+                // Redirect to NGO Admin Dashboard
+                header("Location: ../admin/dashboard.php");
+                exit;
+
+            } else {
+
+                $errors[] = "Invalid username or password.";
+
+            }
+
+        } catch (PDOException $e) {
+
+            error_log($e->getMessage());
+
+            $errors[] = "Unable to sign in. Please try again later.";
+
+        }
+
     }
+
 }
+
 ?>
+
 
 <!DOCTYPE html>
 <html lang="en">

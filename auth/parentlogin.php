@@ -2,6 +2,8 @@
 <?php
 session_start();
 
+require_once __DIR__ . '/../includes/db.php';
+
 $errors = [];
 $email = "";
 $loginMessage = "";
@@ -39,7 +41,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         } else {
 
             // Subsequent login: go directly to Parent Dashboard
-            header("Location: parent_home.php");
+            header("Location: ../routine/parent/home.php");
             exit;
         }
 }

@@ -1,44 +1,187 @@
+
 <?php
+
+require_once __DIR__ . '/../includes/db.php';
+require_once __DIR__ . '/../includes/mail.php';
+
 $errors = [];
 $email = "";
 $message = "";
 
-// Identify whether the user is Parent or NGO Admin
+// This reset flow is for Parent accounts only.
+// NGO Admin currently has no registered email address.
 $role = $_POST["role"] ?? $_GET["role"] ?? "parent";
 
-// Only allow parent or ngo
 if (!in_array($role, ["parent", "ngo"], true)) {
     $role = "parent";
 }
 
-// Set the correct Back to Sign In destination
-if ($role === "ngo") {
-    $backUrl = "admin_login.php";
-    $backText = "Back to Admin Sign In";
-} else {
-    $backUrl = "parentlogin.php";
-    $backText = "Back to Sign In";
-}
+$backUrl = ($role === "ngo")
+    ? "admin_login.php"
+    : "parentlogin.php";
+
+$backText = ($role === "ngo")
+    ? "Back to Admin Sign In"
+    : "Back to Sign In";
+
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
-    $email = trim($_POST["email"] ?? "");
+    $email = strtolower(trim($_POST["email"] ?? ""));
 
-    // Validate email
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    if ($role === "ngo") {
+
+        $message = "Admin password reset is currently unavailable. Please contact the system administrator.";
+
+    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
 
         $errors[] = "Please enter a valid email address.";
 
     } else {
 
-        // Password reset email will be implemented
-        // after connecting the database and email service.
+        try {
 
-        $message = "Password reset functionality will be configured next.";
+            // Find a verified Parent account
+            $stmt = $pdo->prepare(
+                "SELECT u.user_id, u.name, u.email
+                 FROM users u
+                 INNER JOIN parents p
+                    ON u.user_id = p.user_id
+                 INNER JOIN email_verifications ev
+                    ON u.user_id = ev.user_id
+                 WHERE u.email = :email
+                   AND ev.verified_at IS NOT NULL
+                 LIMIT 1"
+            );
 
+            $stmt->execute([
+                ':email' => $email
+            ]);
+
+            $parent = $stmt->fetch();
+
+            // Use a general message to avoid revealing
+            // whether an email address has an account.
+            $message = "If a verified Parent account exists with this email address, a password reset link will be sent.";
+
+            if ($parent) {
+
+                // Generate a secure random token
+                $token = bin2hex(random_bytes(32));
+
+                // Store only the SHA-256 hash
+                $tokenHash = hash('sha256', $token);
+
+                // Link expires in 30 minutes
+                $expiresAt = date(
+                    'Y-m-d H:i:s',
+                    time() + 1800
+                );
+
+                // Remove previous reset tokens
+                $deleteOld = $pdo->prepare(
+                    "DELETE FROM password_reset_tokens
+                     WHERE user_id = :user_id"
+                );
+
+                $deleteOld->execute([
+                    ':user_id' => $parent["user_id"]
+                ]);
+
+                // Save new reset token
+                $insertToken = $pdo->prepare(
+                    "INSERT INTO password_reset_tokens
+                     (user_id, token_hash, expires_at)
+                     VALUES
+                     (:user_id, :token_hash, :expires_at)"
+                );
+
+                $insertToken->execute([
+                    ':user_id' => $parent["user_id"],
+                    ':token_hash' => $tokenHash,
+                    ':expires_at' => $expiresAt
+                ]);
+
+                // Local development URL
+                $resetUrl =
+                    "http://localhost/Autism-Early-Screening-Support-System/auth/newpassword.php?token="
+                    . urlencode($token);
+
+                $safeName = htmlspecialchars(
+                    $parent["name"],
+                    ENT_QUOTES,
+                    'UTF-8'
+                );
+
+                $emailBody = "
+                    <div style='font-family: Arial, sans-serif; line-height:1.6;'>
+                        <h2>Password Reset Request</h2>
+
+                        <p>Hello {$safeName},</p>
+
+                        <p>We received a request to reset your AESS account password.</p>
+
+                        <p>
+                            <a href='{$resetUrl}'
+                               style='background:#6B8F71;
+                                      color:white;
+                                      padding:12px 22px;
+                                      text-decoration:none;
+                                      border-radius:6px;'>
+                                Reset My Password
+                            </a>
+                        </p>
+
+                        <p>This link expires in 30 minutes.</p>
+
+                        <p>If you did not request this,
+                        please ignore this email.</p>
+
+                        <p>AESS Support Team</p>
+                    </div>
+                ";
+
+                try {
+
+                    sendAessEmail(
+                        $parent["email"],
+                        $parent["name"],
+                        "Reset Your AESS Password",
+                        $emailBody,
+                        "Reset your AESS password using this link: "
+                        . $resetUrl
+                    );
+
+                } catch (Throwable $mailError) {
+
+                    // Invalidate the token if sending failed
+                    $deleteToken = $pdo->prepare(
+                        "DELETE FROM password_reset_tokens
+                         WHERE user_id = :user_id"
+                    );
+
+                    $deleteToken->execute([
+                        ':user_id' => $parent["user_id"]
+                    ]);
+
+                    error_log($mailError->getMessage());
+
+                    $message = "Unable to send the reset email right now. Please try again later.";
+                }
+            }
+
+        } catch (Throwable $e) {
+
+            error_log($e->getMessage());
+
+            $errors[] = "Something went wrong. Please try again later.";
+
+        }
     }
 }
+
 ?>
+
 
 <!DOCTYPE html>
 <html lang="en">
@@ -198,6 +341,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
             <!-- RESET PASSWORD FORM -->
             <form method="POST" action="">
+                <input
+    type="hidden"
+    name="role"
+    value="<?= htmlspecialchars($role) ?>"
+>
 
                 <div class="form-group">
 

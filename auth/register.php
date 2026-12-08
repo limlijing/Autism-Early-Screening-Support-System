@@ -1,7 +1,10 @@
+
 <?php
 
-// Connect to AESS MySQL Database
+session_start();
+
 require_once __DIR__ . '/../includes/db.php';
+require_once __DIR__ . '/../includes/mail.php';
 
 $errors = [];
 $successMessage = "";
@@ -21,22 +24,18 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     // 1. VALIDATION
     // =====================================
 
-    // Validate Full Name
     if ($fullName === "") {
         $errors[] = "Full Name is required.";
     }
 
-    // Validate Email
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $errors[] = "Please enter a valid email address.";
     }
 
-    // Validate Password
     if (strlen($password) < 8) {
         $errors[] = "Password must contain at least 8 characters.";
     }
 
-    // Confirm Password
     if ($password !== $confirmPassword) {
         $errors[] = "Passwords do not match.";
     }
@@ -73,23 +72,22 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
 
     // =====================================
-    // 3. SAVE PARENT ACCOUNT
+    // 3. CREATE PARENT ACCOUNT
     // =====================================
 
     if (empty($errors)) {
 
         try {
 
-            // Start database transaction
             $pdo->beginTransaction();
 
-            // Hash password before storing
+            // Hash password
             $hashedPassword = password_hash(
                 $password,
                 PASSWORD_DEFAULT
             );
 
-            // Insert account into USERS table
+            // Insert USERS
             $insertUser = $pdo->prepare(
                 "INSERT INTO users
                 (name, email, password_hash)
@@ -103,11 +101,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 ':password_hash' => $hashedPassword
             ]);
 
-            // Get automatically generated user_id
             $userId = $pdo->lastInsertId();
 
 
-            // Insert additional information into PARENTS table
+            // Insert PARENTS
             $insertParent = $pdo->prepare(
                 "INSERT INTO parents (user_id)
                 VALUES (:user_id)"
@@ -118,28 +115,120 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             ]);
 
 
-            // Save both records
+            // =====================================
+            // 4. GENERATE EMAIL VERIFICATION TOKEN
+            // =====================================
+
+            // Generate a random 64-character token
+            $verificationToken = bin2hex(random_bytes(32));
+
+            // Store only the token hash in database
+            $tokenHash = hash('sha256', $verificationToken);
+
+            // Token expires after 24 hours
+            $expiresAt = date('Y-m-d H:i:s', time() + 86400);
+
+
+            $insertToken = $pdo->prepare(
+                "INSERT INTO email_verifications
+                (user_id, token_hash, expires_at)
+                VALUES
+                (:user_id, :token_hash, :expires_at)"
+            );
+
+            $insertToken->execute([
+                ':user_id' => $userId,
+                ':token_hash' => $tokenHash,
+                ':expires_at' => $expiresAt
+            ]);
+
+
+            // Save database records
             $pdo->commit();
 
-            $successMessage =
-                "Your account has been created successfully! " .
-                "Email verification will be completed in the next step.";
 
-            // Clear form values
-            $fullName = "";
-            $email = "";
+            // =====================================
+            // 5. SEND VERIFICATION EMAIL
+            // =====================================
 
+            $verificationUrl =
+                "http://localhost/Autism-Early-Screening-Support-System/auth/verify_email.php?token="
+                . urlencode($verificationToken);
 
-        } catch (PDOException $e) {
+            $safeName = htmlspecialchars(
+                $fullName,
+                ENT_QUOTES,
+                'UTF-8'
+            );
 
-            // Undo database changes if something goes wrong
+            $emailBody = "
+                <div style='font-family: Arial, sans-serif; line-height: 1.6;'>
+                    <h2>Welcome to AESS, {$safeName}!</h2>
+
+                    <p>Thank you for creating an account
+                    with the Autism Early Screening Support System.</p>
+
+                    <p>Please click the button below to verify your email address.</p>
+
+                    <p style='margin: 25px 0;'>
+                        <a href='{$verificationUrl}'
+                           style='background-color:#6B8F71;
+                                  color:white;
+                                  padding:12px 22px;
+                                  text-decoration:none;
+                                  border-radius:6px;'>
+                            Verify My Email
+                        </a>
+                    </p>
+
+                    <p>This verification link expires in 24 hours.</p>
+
+                    <p>If you did not create this account,
+                    you can ignore this email.</p>
+
+                    <p>Regards,<br>AESS Support Team</p>
+                </div>
+            ";
+
+            try {
+
+                sendAessEmail(
+                    $email,
+                    $fullName,
+                    "Verify Your AESS Account",
+                    $emailBody,
+                    "Welcome to AESS! Verify your email using this link: "
+                    . $verificationUrl
+                );
+
+                // Keep email for the Check Email page
+                $_SESSION["pending_verification_email"] = $email;
+
+                // Redirect after successful email sending
+                header("Location: check_email.php");
+                exit;
+
+            } catch (Throwable $mailError) {
+
+                error_log($mailError->getMessage());
+
+                $errors[] =
+                    "Your account was created, but the verification email could not be sent. Please try again later.";
+
+                $fullName = "";
+                $email = "";
+
+            }
+
+        } catch (Throwable $e) {
+
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
 
             error_log($e->getMessage());
 
-            if ($e->getCode() === "23000") {
+            if ($e instanceof PDOException && $e->getCode() === "23000") {
                 $errors[] = "This email address is already registered.";
             } else {
                 $errors[] = "Registration failed. Please try again later.";
@@ -150,7 +239,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 
 }
+
 ?>
+
 
 <!DOCTYPE html>
 <html lang="en">
@@ -453,7 +544,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
                 Already have an account?
 
-                <a href="login.php">Sign In</a>
+                <a href="parentlogin.php">Sign In</a>
 
             </p>
 
