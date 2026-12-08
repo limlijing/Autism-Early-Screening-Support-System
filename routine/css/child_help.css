@@ -1,0 +1,33 @@
+/* child_help.css */
+
+.help-page {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 40px;
+    min-height: 50vh;
+}
+
+.phone {
+    width: 220px;
+    height: 220px;
+    border-radius: 50%;
+    background: #fff8c9;
+    box-shadow: 0 0 0 22px #fffbd8;
+    font-size: 96px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.help-done {
+    margin-bottom: 14px;
+    font-size: 20px;
+    font-weight: bold;
+}
+
+@media (max-width: 800px) {
+    .help-page {
+        flex-direction: column;
+    }
+}

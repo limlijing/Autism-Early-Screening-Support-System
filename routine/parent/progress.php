@@ -1,89 +1,64 @@
 <?php
-include '../includes/functions.php';
+include "../includes/functions.php";
 
-$child = get_child();
-$view = 'daily';
-if (get('view') == 'weekly' || get('view') == 'monthly') {
-    $view = get('view');
-}
-$date = valid_date(get('d'), today());
+$child = getChild();
 
-// choose the dates for each tab
-if ($view == 'weekly') {
-    $from = date('Y-m-d', strtotime('monday this week'));
-    $to = date('Y-m-d', strtotime('sunday this week'));
-    $label = 'This week';
-} elseif ($view == 'monthly') {
-    $from = date('Y-m-01');
-    $to = date('Y-m-t');
-    $label = date('F Y');
+// Choose daily, weekly or monthly
+$view = $_GET["view"] ?? "daily";
+
+if ($view === "weekly") {
+    $from = date("Y-m-d", strtotime("monday this week"));
+    $to = date("Y-m-d", strtotime("sunday this week"));
+    $label = "This week";
+} elseif ($view === "monthly") {
+    $from = date("Y-m-01");
+    $to = date("Y-m-t");
+    $label = date("F Y");
 } else {
-    $from = $date;
-    $to = $date;
-    $label = ($date == today()) ? 'Today' : date('D j M Y', strtotime($date));
+    $view = "daily";
+    $from = today();
+    $to = today();
+    $label = "Today";
 }
-$count = count_activities($from, $to);
 
-$page_title = 'Progress Monitoring';
-$active = 'routine';
-$crumb = '<a href="home.php">Parent Home</a> / <a href="routine.php">Daily Routine</a> / Progress Monitoring';
-include '../includes/parent_header.php';
+$count = countActivities($from, $to);
+
+$pageTitle = "Progress Monitoring";
+$pageCss = "parent_progress.css";
+$active = "routine";
+$breadcrumb = '<a href="home.php">Parent Home</a> / <a href="routine.php">Daily Routine</a> / Progress Monitoring';
+include "../includes/parent_header.php";
 ?>
-<h1 class="pg">Progress Monitoring</h1>
+
+<h1>Progress Monitoring</h1>
+
 <div class="tabs">
-  <a class="tab <?= ($view == 'daily') ? 'on' : '' ?>" href="progress.php">Daily</a>
-  <a class="tab <?= ($view == 'weekly') ? 'on' : '' ?>" href="progress.php?view=weekly">Weekly</a>
-  <a class="tab <?= ($view == 'monthly') ? 'on' : '' ?>" href="progress.php?view=monthly">Monthly</a>
-  <?php if ($view == 'daily') { ?>
-    <form class="tab-date" method="get" action="progress.php">
-      <input type="date" name="d" value="<?= $date ?>"> <button class="btn ghost sm">Go</button>
-    </form>
-  <?php } ?>
+    <a class="tab <?= $view === "daily" ? "active" : "" ?>" href="progress.php?view=daily">Daily</a>
+    <a class="tab <?= $view === "weekly" ? "active" : "" ?>" href="progress.php?view=weekly">Weekly</a>
+    <a class="tab <?= $view === "monthly" ? "active" : "" ?>" href="progress.php?view=monthly">Monthly</a>
 </div>
 
-<div class="grid-2 narrow-left">
-  <section class="panel center">
-    <h3><?= h($child['name']) ?> · <?= $label ?></h3>
-    <div class="ring-chart" style="--p:<?= $count['percent'] ?>"><strong><?= $count['percent'] ?>%</strong></div>
-    <p><?= $count['Completed'] ?> / <?= $count['total'] ?> completed</p>
-    <small>⭐ <?= $child['stars'] ?> stars available</small>
-  </section>
+<div class="two-columns">
 
-  <section class="panel">
-    <h3>Activity Status</h3>
-    <div class="status-row s-green"><span class="chk on">✓</span><strong>Completed</strong><b><?= $count['Completed'] ?></b></div>
-    <div class="status-row s-purple"><span class="chk prog">…</span><strong>In Progress</strong><b><?= $count['In Progress'] ?></b></div>
-    <div class="status-row s-yellow"><span class="chk"></span><strong>Upcoming</strong><b><?= $count['Not Started'] ?></b></div>
-    <div class="status-row s-red"><span class="chk skip">✕</span><strong>Skipped</strong><b><?= $count['Skipped'] ?></b></div>
-  </section>
+    <div class="card card-center">
+        <h3><?= h($child["name"]) ?> · <?= $label ?></h3>
+
+        <div class="ring" style="--percent: <?= $count["percent"] ?>">
+            <strong><?= $count["percent"] ?>%</strong>
+        </div>
+
+        <p><?= $count["Completed"] ?> / <?= $count["total"] ?> completed</p>
+    </div>
+
+    <div class="card">
+        <h3>Activity Status</h3>
+
+        <div class="status-row green"><span class="check done">✓</span><strong>Completed</strong><b><?= $count["Completed"] ?></b></div>
+        <div class="status-row purple"><span class="check doing">…</span><strong>In Progress</strong><b><?= $count["In Progress"] ?></b></div>
+        <div class="status-row yellow"><span class="check"></span><strong>Upcoming</strong><b><?= $count["Not Started"] ?></b></div>
+        <div class="status-row red"><span class="check skipped">✕</span><strong>Skipped</strong><b><?= $count["Skipped"] ?></b></div>
+    </div>
+
 </div>
 
-<?php if ($view != 'daily') { ?>
-<section class="panel">
-  <h3>Day by day</h3>
-  <?php if (count($count['days']) == 0) { ?>
-    <p class="empty">No activities in this period yet.</p>
-  <?php } else { ?>
-  <div class="table-wrap">
-  <table>
-    <tr><th>Date</th><th>Activities</th><th>Completed</th><th>Skipped</th><th>Progress</th></tr>
-    <?php foreach ($count['days'] as $day => $x) {
-        $percent = 0;
-        if ($x['total'] > 0) {
-            $percent = round($x['Completed'] / $x['total'] * 100);
-        }
-    ?>
-    <tr>
-      <td><?= date('D j M', strtotime($day)) ?></td>
-      <td><?= $x['total'] ?></td>
-      <td><?= $x['Completed'] ?></td>
-      <td><?= $x['Skipped'] ?></td>
-      <td><div class="bar-w small"><div class="bar-w-in" style="width:<?= $percent ?>%"></div></div> <?= $percent ?>%</td>
-    </tr>
-    <?php } ?>
-  </table>
-  </div>
-  <?php } ?>
-</section>
-<?php } ?>
-<?php include '../includes/parent_footer.php'; ?>
+<?php include "../includes/parent_footer.php"; ?>

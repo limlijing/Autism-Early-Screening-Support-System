@@ -1,27 +1,35 @@
 <?php
-// child_header.php - top bar for Child Mode
-// the page must set $page_title, $active and $bg before including this file
-$child = get_child();
+// child_header.php - top bar of Child Mode.
+// The page must set $pageTitle, $pageCss, $active and $background before including this file.
+$child = getChild();
 ?>
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title><?= h($page_title) ?> | Early Support</title>
-<link rel="stylesheet" href="../assets/css/style.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><?= h($pageTitle) ?> | Early Support</title>
+    <link rel="stylesheet" href="../css/common.css">
+    <link rel="stylesheet" href="../css/child_layout.css">
+    <link rel="stylesheet" href="../css/<?= $pageCss ?>">
 </head>
-<body class="child bg-<?= $bg ?>">
-<header class="c-top">
-  <span class="logo"><b>ES</b><span><strong>Early Support</strong><small>Autism early screening &amp; support</small></span></span>
-  <nav class="c-nav">
-    <a class="<?= active_class($active, 'home') ?>" href="home.php">🏠 Home</a>
-    <a class="<?= active_class($active, 'tasks') ?>" href="tasks.php">📋 Tasks</a>
-    <a class="<?= active_class($active, 'rewards') ?>" href="rewards.php">⭐ Rewards</a>
-  </nav>
-  <div class="c-right">
-    <a class="chip-mode" href="../index.php">Child mode</a>
-    <a class="c-avatar" href="home.php"><?= show_avatar($child) ?></a>
-  </div>
-</header>
-<main class="c-main">
+
+<body class="child-page bg-<?= $background ?>">
+
+    <header class="child-header">
+        <?php include __DIR__ . "/logo.php"; ?>
+
+        <nav class="child-nav">
+            <a class="<?= $active === "home" ? "active" : "" ?>" href="home.php">🏠 Home</a>
+            <a class="<?= $active === "tasks" ? "active" : "" ?>" href="tasks.php">📋 Tasks</a>
+            <a class="<?= $active === "rewards" ? "active" : "" ?>" href="rewards.php">⭐ Rewards</a>
+        </nav>
+
+        <div class="child-header-right">
+            <a class="mode-chip" href="../index.php">Child mode</a>
+            <a class="child-avatar" href="home.php"><?= getAvatar($child) ?></a>
+        </div>
+    </header>
+
+    <main class="child-main">

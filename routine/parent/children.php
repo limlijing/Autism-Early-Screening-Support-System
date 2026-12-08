@@ -1,65 +1,78 @@
 <?php
-include '../includes/functions.php';
+include "../includes/functions.php";
 
-if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-    $action = post('action');
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    $action = $_POST["action"] ?? "";
+    $childId = (int)($_POST["id"] ?? 0);
 
-    // choose which child is "Active" (the routine pages show this child)
-    if ($action == 'activate') {
-        $child_id = (int)post('id');
-        if (isset($_SESSION['children'][$child_id])) {
-            $_SESSION['active_child'] = $child_id;
-            set_message($_SESSION['children'][$child_id]['name'] . ' is now the active child.');
-        }
-        redirect('children.php');
+    // Choose the active child (the routine pages show this child)
+    if ($action === "activate" && isset($_SESSION["children"][$childId])) {
+        $_SESSION["activeChild"] = $childId;
+        setMessage($_SESSION["children"][$childId]["name"] . " is now the active child.");
     }
 
-    if ($action == 'delete') {
-        if (delete_child((int)post('id'))) {
-            set_message('Child profile removed.');
+    // Remove a child
+    if ($action === "delete") {
+        if (deleteChild($childId)) {
+            setMessage("Child profile removed.");
         } else {
-            set_message('You need at least one child profile.', 'err');
+            setMessage("You need at least one child profile.", "error");
         }
-        redirect('children.php');
     }
+
+    redirect("children.php");
 }
 
-$kids = $_SESSION['children'];
-$current = get_child();
+$children = $_SESSION["children"];
+$activeChild = getChild();
 
-$page_title = 'My Children';
-$active = 'children';
-$crumb = '<a href="home.php">Parent Home</a> / My Children';
-include '../includes/parent_header.php';
+$pageTitle = "My Children";
+$pageCss = "parent_children.css";
+$active = "children";
+$breadcrumb = '<a href="home.php">Parent Home</a> / My Children';
+include "../includes/parent_header.php";
 ?>
-<div class="pg-row">
-  <div><h1 class="pg">My Children</h1><p class="sub">Manage your children's profiles.</p></div>
-  <a class="btn" href="child_form.php">+ Add Child</a>
+
+<div class="title-row">
+    <div>
+        <h1>My Children</h1>
+        <p class="page-subtitle">Manage your children's profiles.</p>
+    </div>
+    <a class="button" href="child_form.php">+ Add Child</a>
 </div>
 
-<?php foreach ($kids as $kid) { ?>
-<section class="panel child-card big">
-  <span class="av"><?= show_avatar($kid) ?></span>
-  <div>
-    <h3><?= h($kid['name']) ?> <?php if ($kid['id'] == $current['id']) { ?><span class="tag-soft">Active</span><?php } ?></h3>
-    <small><?= h(child_info($kid)) ?> · <?= $kid['gender'] ?></small>
-    <?php if ($kid['notes'] != '') { ?><br><small><?= h($kid['notes']) ?></small><?php } ?>
-  </div>
-  <div class="card-actions">
-    <?php if ($kid['id'] != $current['id']) { ?>
-      <form method="post">
-        <input type="hidden" name="action" value="activate">
-        <input type="hidden" name="id" value="<?= $kid['id'] ?>">
-        <button class="btn ghost sm">Set active</button>
-      </form>
-    <?php } ?>
-    <a class="btn ghost sm" href="child_form.php?id=<?= $kid['id'] ?>">Edit</a>
-    <form method="post" onsubmit="return confirm('Remove this child and all of their routines and requests?')">
-      <input type="hidden" name="action" value="delete">
-      <input type="hidden" name="id" value="<?= $kid['id'] ?>">
-      <button class="btn light sm">Remove</button>
-    </form>
-  </div>
-</section>
-<?php } ?>
-<?php include '../includes/parent_footer.php'; ?>
+<?php foreach ($children as $child): ?>
+    <div class="card profile-card">
+        <div class="avatar"><?= getAvatar($child) ?></div>
+
+        <div class="profile-text">
+            <h3>
+                <?= h($child["name"]) ?>
+                <?php if ($child["id"] === $activeChild["id"]): ?>
+                    <span class="badge">Active</span>
+                <?php endif; ?>
+            </h3>
+            <small><?= h(getChildInfo($child)) ?> · <?= $child["gender"] ?></small>
+        </div>
+
+        <div class="card-buttons">
+            <?php if ($child["id"] !== $activeChild["id"]): ?>
+                <form method="post">
+                    <input type="hidden" name="action" value="activate">
+                    <input type="hidden" name="id" value="<?= $child["id"] ?>">
+                    <button class="button button-outline button-small">Set active</button>
+                </form>
+            <?php endif; ?>
+
+            <a class="button button-outline button-small" href="child_form.php?id=<?= $child["id"] ?>">Edit</a>
+
+            <form method="post" onsubmit="return confirm('Remove this child and all of their routines and requests?')">
+                <input type="hidden" name="action" value="delete">
+                <input type="hidden" name="id" value="<?= $child["id"] ?>">
+                <button class="button button-light button-small">Remove</button>
+            </form>
+        </div>
+    </div>
+<?php endforeach; ?>
+
+<?php include "../includes/parent_footer.php"; ?>

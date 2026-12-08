@@ -1,73 +1,146 @@
 <?php
-include '../includes/functions.php';
+include "../includes/functions.php";
 
-if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+$infoErrors = [];
+$passwordErrors = [];
 
-    // form 1: personal information
-    if (post('action') == 'info') {
-        $name = post('name');
-        $email = post('email');
-        $phone = post('phone');
-        if ($name == '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            set_message('Please enter your name and a valid email address.', 'err');
-        } else {
-            $_SESSION['parent']['name'] = $name;
-            $_SESSION['parent']['email'] = $email;
-            $_SESSION['parent']['phone'] = $phone;
-            set_message('Profile updated.');
+$parent = getParent();
+$name = $parent["name"];
+$email = $parent["email"];
+$phone = $parent["phone"];
+
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
+
+    // Form 1: personal information
+    if (($_POST["action"] ?? "") === "info") {
+
+        $name = trim($_POST["name"] ?? "");
+        $email = trim($_POST["email"] ?? "");
+        $phone = trim($_POST["phone"] ?? "");
+
+        // Validate name
+        if (empty($name)) {
+            $infoErrors[] = "Full name is required.";
+        }
+
+        // Validate email
+        if (empty($email)) {
+            $infoErrors[] = "Email is required.";
+        } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $infoErrors[] = "Please enter a valid email address.";
+        }
+
+        if (empty($infoErrors)) {
+            $_SESSION["parent"]["name"] = $name;
+            $_SESSION["parent"]["email"] = $email;
+            $_SESSION["parent"]["phone"] = $phone;
+            setMessage("Profile updated.");
+            redirect("profile.php");
         }
     }
 
-    // form 2: change password
-    if (post('action') == 'password') {
-        $old = post('old');
-        $new = post('new');
-        $confirm = post('confirm');
-        if (!password_verify($old, $_SESSION['parent']['password'])) {
-            set_message('Current password is incorrect.', 'err');
-        } elseif (strlen($new) < 8) {
-            set_message('New password must be at least 8 characters.', 'err');
-        } elseif ($new != $confirm) {
-            set_message('New password and confirmation do not match.', 'err');
-        } else {
-            $_SESSION['parent']['password'] = password_hash($new, PASSWORD_DEFAULT);
-            set_message('Password changed.');
+    // Form 2: change password
+    if (($_POST["action"] ?? "") === "password") {
+
+        $oldPassword = $_POST["oldPassword"] ?? "";
+        $newPassword = $_POST["newPassword"] ?? "";
+        $confirmPassword = $_POST["confirmPassword"] ?? "";
+
+        // Validate passwords
+        if (!password_verify($oldPassword, $parent["password"])) {
+            $passwordErrors[] = "Current password is incorrect.";
+        }
+        if (strlen($newPassword) < 8) {
+            $passwordErrors[] = "New password must be at least 8 characters.";
+        }
+        if ($newPassword !== $confirmPassword) {
+            $passwordErrors[] = "New password and confirmation do not match.";
+        }
+
+        if (empty($passwordErrors)) {
+            $_SESSION["parent"]["password"] = password_hash($newPassword, PASSWORD_DEFAULT);
+            setMessage("Password changed.");
+            redirect("profile.php");
         }
     }
-    redirect('profile.php');
 }
 
-$parent = get_parent();
-
-$page_title = 'Profile';
-$active = 'profile';
-$crumb = '<a href="home.php">Parent Home</a> / Profile';
-include '../includes/parent_header.php';
+$pageTitle = "Profile";
+$pageCss = "parent_profile.css";
+$active = "profile";
+$breadcrumb = '<a href="home.php">Parent Home</a> / Profile';
+include "../includes/parent_header.php";
 ?>
-<h1 class="pg">Profile</h1>
 
-<div class="grid-2">
-  <section class="panel">
-    <h3>Personal information</h3>
-    <form method="post">
-      <input type="hidden" name="action" value="info">
-      <label class="field">Full name <input type="text" name="name" value="<?= h($parent['name']) ?>"></label>
-      <label class="field">Email <input type="email" name="email" value="<?= h($parent['email']) ?>"></label>
-      <label class="field">Phone <input type="tel" name="phone" value="<?= h($parent['phone']) ?>"></label>
-      <button class="btn">Save changes</button>
-    </form>
-  </section>
+<h1>Profile</h1>
 
-  <section class="panel">
-    <h3>Change password</h3>
-    <form method="post">
-      <input type="hidden" name="action" value="password">
-      <label class="field">Current password <input type="password" name="old"></label>
-      <label class="field">New password (8+ characters) <input type="password" name="new"></label>
-      <label class="field">Confirm new password <input type="password" name="confirm"></label>
-      <button class="btn">Update password</button>
-      <p><small>Demo password is <b>parent123</b> until you change it.</small></p>
-    </form>
-  </section>
+<div class="two-columns">
+
+    <div class="card">
+        <h3>Personal information</h3>
+
+        <?php if (!empty($infoErrors)): ?>
+            <div class="message message-error">
+                <ul class="error-list">
+                    <?php foreach ($infoErrors as $error): ?>
+                        <li><?= h($error) ?></li>
+                    <?php endforeach; ?>
+                </ul>
+            </div>
+        <?php endif; ?>
+
+        <form method="post">
+            <input type="hidden" name="action" value="info">
+
+            <label class="form-group">Full name
+                <input type="text" name="name" value="<?= h($name) ?>">
+            </label>
+
+            <label class="form-group">Email
+                <input type="email" name="email" value="<?= h($email) ?>">
+            </label>
+
+            <label class="form-group">Phone
+                <input type="text" name="phone" value="<?= h($phone) ?>">
+            </label>
+
+            <button class="button">Save changes</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <h3>Change password</h3>
+
+        <?php if (!empty($passwordErrors)): ?>
+            <div class="message message-error">
+                <ul class="error-list">
+                    <?php foreach ($passwordErrors as $error): ?>
+                        <li><?= h($error) ?></li>
+                    <?php endforeach; ?>
+                </ul>
+            </div>
+        <?php endif; ?>
+
+        <form method="post">
+            <input type="hidden" name="action" value="password">
+
+            <label class="form-group">Current password
+                <input type="password" name="oldPassword">
+            </label>
+
+            <label class="form-group">New password (at least 8 characters)
+                <input type="password" name="newPassword">
+            </label>
+
+            <label class="form-group">Confirm new password
+                <input type="password" name="confirmPassword">
+            </label>
+
+            <button class="button">Update password</button>
+            <p><small>The demo password is parent123 until you change it.</small></p>
+        </form>
+    </div>
+
 </div>
-<?php include '../includes/parent_footer.php'; ?>
+
+<?php include "../includes/parent_footer.php"; ?>

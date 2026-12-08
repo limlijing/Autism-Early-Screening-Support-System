@@ -1,0 +1,40 @@
+/* parent_daily.css */
+
+.two-columns {
+    display: grid;
+    grid-template-columns: 1.6fr 1fr;
+    gap: 18px;
+    align-items: start;
+}
+
+.card-title-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.activity-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 8px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: #fbe9ec;
+}
+
+.activity-row strong {
+    flex: 1;
+}
+
+.time-text {
+    width: 64px;
+    font-size: 13px;
+    color: #6c7190;
+}
+
+@media (max-width: 800px) {
+    .two-columns {
+        grid-template-columns: 1fr;
+    }
+}
