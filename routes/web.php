@@ -1,0 +1,97 @@
+<?php
+
+use App\Http\Controllers\AdminAuthController;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ChildrenController;
+use App\Http\Controllers\EmailVerificationController;
+use App\Http\Controllers\ParentController;
+use App\Http\Controllers\PasswordResetController;
+use App\Http\Controllers\RoutineController;
+use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| Entry point
+|--------------------------------------------------------------------------
+*/
+Route::get('/', fn () => redirect()->route('choose-mode'));
+Route::get('/choose-mode', [AuthController::class, 'showChooseMode'])->name('choose-mode');
+
+/*
+|--------------------------------------------------------------------------
+| Guests only: register, sign in, forgot / reset password
+|--------------------------------------------------------------------------
+*/
+Route::middleware('guest')->group(function () {
+    Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
+    Route::post('/register', [AuthController::class, 'register'])->name('register.store');
+
+    Route::get('/parent/login', [AuthController::class, 'showLogin'])->name('parent.login');
+    Route::post('/parent/login', [AuthController::class, 'login'])->name('parent.login.store');
+
+    Route::get('/admin/login', [AdminAuthController::class, 'showLogin'])->name('admin.login');
+    Route::post('/admin/login', [AdminAuthController::class, 'login'])->name('admin.login.store');
+
+    Route::get('/forgot-password', [PasswordResetController::class, 'showRequestForm'])->name('password.request');
+    Route::post('/forgot-password', [PasswordResetController::class, 'sendLink'])
+        ->middleware('throttle:6,1')
+        ->name('password.email');
+    Route::get('/reset-password/{token}', [PasswordResetController::class, 'showResetForm'])->name('password.reset');
+    Route::post('/reset-password', [PasswordResetController::class, 'update'])->name('password.update');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Email verification (reachable while signed out)
+|--------------------------------------------------------------------------
+*/
+Route::get('/check-email', [AuthController::class, 'showCheckEmail'])->name('auth.check-email');
+Route::post('/email/resend', [EmailVerificationController::class, 'resend'])
+    ->middleware('throttle:3,1')
+    ->name('verification.resend');
+Route::get('/email/verify/{token}', [EmailVerificationController::class, 'verify'])->name('email.verify');
+Route::get('/email/verified', [EmailVerificationController::class, 'showVerified'])->name('auth.email-verified');
+
+/*
+|--------------------------------------------------------------------------
+| Signed in
+|--------------------------------------------------------------------------
+*/
+Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
+
+Route::middleware(['auth', 'role:parent'])->prefix('parent')->group(function () {
+    Route::get('/welcome', [AuthController::class, 'showWelcome'])->name('parent.welcome');
+
+    // Parent Mode pages (moved from routine/parent/*.php)
+    Route::get('/home', [ParentController::class, 'home'])->name('parent.home');
+    Route::get('/profile', [ParentController::class, 'profile'])->name('parent.profile');
+    Route::post('/profile', [ParentController::class, 'updateProfile'])->name('parent.profile.update');
+    Route::get('/mode', [ParentController::class, 'chooseMode'])->name('parent.mode');
+
+    // TODO: Routine module — Child Mode (routine/child/*.php) is not migrated yet.
+    Route::get('/child-mode', [ParentController::class, 'childMode'])->name('parent.child-mode');
+
+    // Daily Routine (was routine/parent/routine.php, daily.php, customise.php, add_activity.php, requests.php, progress.php)
+    Route::get('/routine', [RoutineController::class, 'index'])->name('parent.routine');
+    Route::get('/routine/daily', [RoutineController::class, 'daily'])->name('parent.routine.daily');
+    Route::get('/routine/customise', [RoutineController::class, 'customise'])->name('parent.routine.customise');
+    Route::post('/routine/customise', [RoutineController::class, 'saveCustomise'])->name('parent.routine.customise.save');
+    Route::get('/routine/activities/create', [RoutineController::class, 'createActivity'])->name('parent.routine.activities.create');
+    Route::post('/routine/activities', [RoutineController::class, 'storeActivity'])->name('parent.routine.activities.store');
+    Route::get('/routine/requests', [RoutineController::class, 'requests'])->name('parent.routine.requests');
+    Route::post('/routine/requests', [RoutineController::class, 'answerRequest'])->name('parent.routine.requests.answer');
+    Route::get('/routine/progress', [RoutineController::class, 'progress'])->name('parent.routine.progress');
+
+    // My Children (was routine/parent/children.php and child_form.php)
+    Route::get('/children', [ChildrenController::class, 'index'])->name('parent.children');
+    Route::post('/children', [ChildrenController::class, 'action'])->name('parent.children.action');
+    Route::get('/children/create', [ChildrenController::class, 'create'])->name('parent.child-profile.create');
+    Route::post('/children/create', [ChildrenController::class, 'store'])->name('parent.children.store');
+    Route::get('/children/{child}/edit', [ChildrenController::class, 'edit'])->whereNumber('child')->name('parent.children.edit');
+    Route::post('/children/{child}/edit', [ChildrenController::class, 'update'])->whereNumber('child')->name('parent.children.update');
+});
+
+Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
+    // TODO: replace with the NGO module (currently ngo_analysed/) once it is migrated.
+    Route::view('/dashboard', 'placeholder', ['title' => 'NGO Administrator Dashboard'])->name('admin.dashboard');
+});

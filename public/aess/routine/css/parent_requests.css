@@ -1,0 +1,50 @@
+/* parent_requests.css */
+
+.request-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+}
+
+.request-card {
+    display: flex;
+    gap: 14px;
+    padding: 18px;
+    border-radius: 14px;
+}
+
+.request-card.yellow {
+    background: #fff3c4;
+}
+
+.request-card.purple {
+    background: #ece6fb;
+}
+
+.request-card.red {
+    background: #fde0e0;
+}
+
+.request-icon {
+    font-size: 30px;
+}
+
+.request-card strong,
+.request-card small {
+    display: block;
+}
+
+.request-card small {
+    margin: 4px 0 10px 0;
+}
+
+.request-card form {
+    display: flex;
+    gap: 8px;
+}
+
+@media (max-width: 800px) {
+    .request-grid {
+        grid-template-columns: 1fr;
+    }
+}

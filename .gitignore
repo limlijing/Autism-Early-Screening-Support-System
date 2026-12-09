@@ -20,4 +20,7 @@
 
 # Temporary testing files
 /test_email.php
-/setup_admin.php
+/setup_admin.php.
+phpunit.result.cache
+
+.phpunit.result.cache

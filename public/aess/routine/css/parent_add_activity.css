@@ -1,0 +1,51 @@
+/* parent_add_activity.css */
+
+.two-columns {
+    display: grid;
+    grid-template-columns: 1fr 1.5fr;
+    gap: 18px;
+    align-items: start;
+}
+
+.preview-box {
+    height: 150px;
+    margin-bottom: 12px;
+    border-radius: 14px;
+    background: #fbe9ec;
+    font-size: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.icon-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 6px;
+}
+
+.icon-grid input {
+    display: none;
+}
+
+.icon-grid span {
+    display: block;
+    padding: 6px 0;
+    border: 2px solid transparent;
+    border-radius: 9px;
+    background: #fbe9ec;
+    font-size: 22px;
+    text-align: center;
+    cursor: pointer;
+}
+
+.icon-grid input:checked + span {
+    border-color: #b8446d;
+    background: #ffffff;
+}
+
+@media (max-width: 800px) {
+    .two-columns {
+        grid-template-columns: 1fr;
+    }
+}

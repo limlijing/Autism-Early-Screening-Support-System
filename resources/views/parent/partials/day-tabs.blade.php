@@ -1,0 +1,1 @@
+<div class="tabs">@foreach (\App\Services\ParentModeService::dayTabs() as $tabDate => $tabLabel)<a class="{{ $tabDate === $date ? 'tab active' : 'tab' }}" href="{{ route($tabRoute, ['d' => $tabDate]) }}">{{ $tabLabel }}</a>@endforeach</div>
