@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('screening_questions', function (Blueprint $table) {
+        if (!Schema::hasTable('screening_questions')) Schema::create('screening_questions', function (Blueprint $table) {
             $table->increments('question_id');
             $table->unsignedSmallInteger('question_number')->unique();
             $table->string('question_text', 500);
@@ -18,7 +18,7 @@ return new class extends Migration
             $table->foreign('maintained_by')->references('user_id')->on('users')->nullOnDelete();
         });
 
-        Schema::create('risk_categories', function (Blueprint $table) {
+        if (!Schema::hasTable('risk_categories')) Schema::create('risk_categories', function (Blueprint $table) {
             $table->increments('category_id');
             $table->string('risk_label', 30)->unique();
             $table->unsignedTinyInteger('min_score');
@@ -27,7 +27,7 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        Schema::create('screening_records', function (Blueprint $table) {
+        if (!Schema::hasTable('screening_records')) Schema::create('screening_records', function (Blueprint $table) {
             $table->increments('screening_id');
             $table->unsignedInteger('child_id');
             $table->unsignedInteger('parent_user_id');
@@ -42,7 +42,7 @@ return new class extends Migration
             $table->index(['child_id', 'date_completed']);
         });
 
-        Schema::create('question_responses', function (Blueprint $table) {
+        if (!Schema::hasTable('question_responses')) Schema::create('question_responses', function (Blueprint $table) {
             $table->increments('response_id');
             $table->unsignedInteger('screening_id');
             $table->unsignedInteger('question_id');

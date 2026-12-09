@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('appointments', function (Blueprint $table) {
+        if (!Schema::hasTable('appointments')) Schema::create('appointments', function (Blueprint $table) {
             $table->increments('appointment_id');
             $table->unsignedInteger('parent_user_id');
             $table->unsignedInteger('child_id');
@@ -21,7 +21,7 @@ return new class extends Migration
             $table->foreign('child_id')->references('child_id')->on('children')->cascadeOnDelete();
         });
 
-        Schema::create('system_notifications', function (Blueprint $table) {
+        if (!Schema::hasTable('system_notifications')) Schema::create('system_notifications', function (Blueprint $table) {
             $table->increments('notification_id');
             $table->unsignedInteger('user_id');
             $table->string('message', 500);
@@ -33,7 +33,7 @@ return new class extends Migration
             $table->index(['user_id', 'read_at']);
         });
 
-        Schema::create('reports', function (Blueprint $table) {
+        if (!Schema::hasTable('reports')) Schema::create('reports', function (Blueprint $table) {
             $table->increments('report_id');
             $table->unsignedInteger('generated_by_user_id');
             $table->unsignedInteger('child_id')->nullable();
@@ -49,7 +49,7 @@ return new class extends Migration
             $table->foreign('child_id')->references('child_id')->on('children')->nullOnDelete();
         });
 
-        Schema::create('progress_summaries', function (Blueprint $table) {
+        if (!Schema::hasTable('progress_summaries')) Schema::create('progress_summaries', function (Blueprint $table) {
             $table->increments('summary_id');
             $table->unsignedInteger('child_id');
             $table->unsignedInteger('total_activities')->default(0);
@@ -61,7 +61,7 @@ return new class extends Migration
             $table->unique(['child_id', 'summary_date']);
         });
 
-        Schema::create('recommendation_notes', function (Blueprint $table) {
+        if (!Schema::hasTable('recommendation_notes')) Schema::create('recommendation_notes', function (Blueprint $table) {
             $table->increments('note_id');
             $table->unsignedInteger('admin_user_id');
             $table->unsignedInteger('parent_user_id');

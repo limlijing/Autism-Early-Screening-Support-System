@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('routines', function (Blueprint $table) {
+        if (!Schema::hasTable('routines')) Schema::create('routines', function (Blueprint $table) {
             $table->increments('routine_id');
             $table->unsignedInteger('child_id');
             $table->unsignedInteger('created_by_user_id');
@@ -20,7 +20,7 @@ return new class extends Migration
             $table->unique(['child_id', 'routine_date', 'routine_name']);
         });
 
-        Schema::create('activities', function (Blueprint $table) {
+        if (!Schema::hasTable('activities')) Schema::create('activities', function (Blueprint $table) {
             $table->increments('activity_id');
             $table->unsignedInteger('routine_id');
             $table->unsignedInteger('child_id');
@@ -40,7 +40,7 @@ return new class extends Migration
             $table->index(['child_id', 'status']);
         });
 
-        Schema::create('change_requests', function (Blueprint $table) {
+        if (!Schema::hasTable('change_requests')) Schema::create('change_requests', function (Blueprint $table) {
             $table->increments('request_id');
             $table->unsignedInteger('child_id');
             $table->unsignedInteger('activity_id')->nullable();
@@ -56,7 +56,7 @@ return new class extends Migration
             $table->foreign('responded_by_user_id')->references('user_id')->on('users')->nullOnDelete();
         });
 
-        Schema::create('rewards', function (Blueprint $table) {
+        if (!Schema::hasTable('rewards')) Schema::create('rewards', function (Blueprint $table) {
             $table->increments('reward_id');
             $table->unsignedInteger('child_id');
             $table->unsignedInteger('activity_id')->nullable();
@@ -70,7 +70,7 @@ return new class extends Migration
             $table->foreign('activity_id')->references('activity_id')->on('activities')->nullOnDelete();
         });
 
-        Schema::create('activity_progress', function (Blueprint $table) {
+        if (!Schema::hasTable('activity_progress')) Schema::create('activity_progress', function (Blueprint $table) {
             $table->increments('progress_id');
             $table->unsignedInteger('activity_id');
             $table->unsignedInteger('child_id');

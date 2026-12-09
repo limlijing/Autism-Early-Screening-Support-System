@@ -37,6 +37,7 @@ class User extends Authenticatable
         ];
     }
 
+    // AESS stores the password in users.password_hash.
     public function getAuthPasswordName(): string
     {
         return 'password_hash';
@@ -44,19 +45,26 @@ class User extends Authenticatable
 
     public function parentProfile(): HasOne
     {
-        return $this->hasOne(
-            ParentProfile::class,
-            'user_id',
-            'user_id'
-        );
+        return $this->hasOne(ParentProfile::class, 'user_id', 'user_id');
     }
 
     public function administrator(): HasOne
     {
-        return $this->hasOne(
-            Administrator::class,
-            'user_id',
-            'user_id'
-        );
+        return $this->hasOne(Administrator::class, 'user_id', 'user_id');
+    }
+
+    public function hasVerifiedEmail(): bool
+    {
+        return $this->email_verified_at !== null;
+    }
+
+    public function isParent(): bool
+    {
+        return $this->parentProfile !== null;
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->administrator !== null;
     }
 }

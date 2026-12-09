@@ -1,8 +1,0 @@
-AESS Laravel Register page files
-
-Extract this ZIP into the root of:
-C:\laragon\www\Autism-Early-Screening-Support-System
-
-This adds: resources/views/auth/register.blade.php and copies the original Register CSS and family illustration into public/aess/auth/css/.
-It does not overwrite original auth/ PHP files or database files.
-The Blade view expects routes named register.store and parent.login. Add those routes before opening the page.
