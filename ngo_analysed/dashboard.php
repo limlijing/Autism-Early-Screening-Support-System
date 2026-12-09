@@ -12,7 +12,7 @@ require 'includes/auth.php';       // 1. must be logged in
 require 'includes/db.php';         //    database connection ($pdo)
 require 'includes/functions.php';  //    helper functions
 
-$pageTitle  = 'Dashboard & Analytics';
+$pageTitle  = 'Report Management';
 $activePage = 'dashboard';
 
 // ---- 2. Date filter ---------------------------------------------------------
@@ -106,6 +106,7 @@ $activityRows = dbRows($pdo,
 
 // ---- 4. Show the page -------------------------------------------------------
 require 'includes/header.php';
+reportTabs('statistics');           // tabs: Account Management | Statistics
 ?>
 
 <!-- Date filter form (Process 6.2 style filter, applied to the whole dashboard) -->

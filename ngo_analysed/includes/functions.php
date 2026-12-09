@@ -98,3 +98,53 @@ function csrfCheck(): void
         die('Invalid form token. Please go back, refresh the page and try again.');
     }
 }
+
+// 9. The two tabs at the top of the Report Management pages (same as the Figma design):
+//    [Account Management]  [Statistics]
+function reportTabs(string $active): void
+{
+    $tabs = [
+        'accounts'   => ['accounts.php',  'Account Management'],
+        'statistics' => ['dashboard.php', 'Statistics'],
+    ];
+    echo '<div class="mb-3 d-flex gap-2 no-print">';
+    foreach ($tabs as $key => [$link, $label]) {
+        $class = ($key === $active)
+            ? 'btn btn-light border border-dark rounded-pill px-4'
+            : 'btn btn-link text-dark text-decoration-none px-4';
+        echo '<a href="' . e($link) . '" class="' . $class . '">' . e($label) . '</a>';
+    }
+    echo '</div>';
+}
+
+// 10. Hide most of a MyKid number: 240310101234 becomes ********1234.
+//     The administrator can view records but does not need to see the full ID number.
+function maskMykad($value): string
+{
+    $value = trim((string)$value);
+    if ($value === '') {
+        return '-';
+    }
+    $length = strlen($value);
+    return str_repeat('*', max(0, $length - 4)) . substr($value, -4);
+}
+
+// 11. Age as text, for example "2 years 3 months".
+function ageText($dateOfBirth): string
+{
+    if (!$dateOfBirth || !isValidDate($dateOfBirth)) {
+        return '-';
+    }
+    $diff = (new DateTime($dateOfBirth))->diff(new DateTime('today'));
+    return $diff->y . ' year(s) ' . $diff->m . ' month(s)';
+}
+
+// 12. First letter of a name (works with or without the mbstring extension).
+function mb_substr_safe($text): string
+{
+    $text = trim((string)$text);
+    if ($text === '') {
+        return '?';
+    }
+    return strtoupper(function_exists('mb_substr') ? mb_substr($text, 0, 1) : substr($text, 0, 1));
+}

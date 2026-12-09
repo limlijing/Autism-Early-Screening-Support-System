@@ -6,8 +6,8 @@
  *      $activePage = 'dashboard';     (which menu item is highlighted)
  */
 $menu = [
-    'dashboard' => ['dashboard.php', 'Dashboard & Analytics'],
-    'questions' => ['questions.php', 'Screening Questions'],
+    'accounts'  => ['accounts.php',  'Account Management'],
+    'dashboard' => ['dashboard.php', 'Statistics'],
     'records'   => ['records.php',   'Screening Records'],
     'history'   => ['history.php',   'Screening History'],
     'reports'   => ['report.php',    'Reports'],
