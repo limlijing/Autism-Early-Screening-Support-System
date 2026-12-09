@@ -23,6 +23,7 @@ class Child extends Model
         'communication_type',
         'diagnosis_level',
         'notes',
+        'stars',
     ];
 
     protected function casts(): array

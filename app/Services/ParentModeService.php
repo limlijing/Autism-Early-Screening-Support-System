@@ -1,0 +1,353 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Child;
+use App\Models\User;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\HtmlString;
+
+/**
+ * Database version of routine/includes/functions.php for Parent Mode.
+ * (The old file kept everything in $_SESSION as demo data.)
+ */
+class ParentModeService
+{
+    public const ICONS = ['⏰', '🪥', '🥣', '🎒', '🍱', '🛏️', '🚿', '👕', '📚', '✏️', '🎮', '🧸', '🎨', '🧩', '🎵', '🍎', '⚽', '🚌'];
+
+    public const CHANGE_OPTIONS = [
+        'Play Puzzle' => '🧩',
+        'Drawing' => '🎨',
+        'Listen Music' => '🎵',
+        'Rest / Quiet Time' => '🌙',
+        'Read a Book' => '📖',
+        'Walk Around' => '🚶',
+    ];
+
+    public const DIAGNOSIS_LIST = ['Autism Spectrum Disorder', 'Under screening', 'No diagnosis', 'Other'];
+
+    // ---------------------------------------------------------- children
+
+    public function children(User $parent): Collection
+    {
+        return Child::where('parent_id', $parent->user_id)->orderBy('child_id')->get();
+    }
+
+    public function findChild(User $parent, int $childId): ?Child
+    {
+        return Child::where('parent_id', $parent->user_id)->where('child_id', $childId)->first();
+    }
+
+    // The active child (the routine pages show this child). Kept in the session.
+    public function activeChild(User $parent): ?Child
+    {
+        $id = (int) session('active_child_id', 0);
+        $child = $id ? $this->findChild($parent, $id) : null;
+
+        if (!$child) {
+            $child = Child::where('parent_id', $parent->user_id)->orderBy('child_id')->first();
+            session(['active_child_id' => $child?->child_id]);
+        }
+
+        return $child;
+    }
+
+    public function setActiveChild(Child $child): void
+    {
+        session(['active_child_id' => $child->child_id]);
+    }
+
+    public static function age(Carbon|string|null $dob): string
+    {
+        if (!$dob) {
+            return '';
+        }
+
+        $difference = Carbon::parse($dob)->startOfDay()->diff(today());
+
+        if ($difference->y >= 2) {
+            return 'Age ' . $difference->y;
+        }
+
+        return ($difference->y * 12 + $difference->m) . ' months';
+    }
+
+    public static function childInfo(Child $child): string
+    {
+        return self::age($child->date_of_birth) . ' • ' . (string) $child->diagnosis_level;
+    }
+
+    // Photo if there is one, if not an emoji.
+    public static function avatar(?Child $child): HtmlString
+    {
+        if ($child && $child->photo_path) {
+            return new HtmlString('<img src="' . e(asset('aess/routine/images/' . $child->photo_path)) . '" alt="">');
+        }
+
+        return new HtmlString($child && $child->gender === 'Male' ? '👦' : '👧');
+    }
+
+    // Saves the photo in public/aess/routine/images and returns the file name.
+    public function storePhoto($file): string
+    {
+        $name = uniqid('photo_') . '.' . strtolower($file->getClientOriginalExtension());
+        $file->move(public_path('aess/routine/images'), $name);
+
+        return $name;
+    }
+
+    // -------------------------------------------------------- activities
+
+    public static function isValidDate(?string $date): bool
+    {
+        return is_string($date) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) === 1;
+    }
+
+    // The date chosen in the tabs (?d=2026-12-08). If there is none, use today.
+    public static function selectedDate(?string $date): string
+    {
+        return self::isValidDate($date) ? $date : today()->toDateString();
+    }
+
+    // The Today / Thu 10 / Fri 11 / Sat 12 tabs
+    public static function dayTabs(): array
+    {
+        $tabs = [];
+
+        for ($i = 0; $i < 4; $i++) {
+            $date = today()->addDays($i);
+            $tabs[$date->toDateString()] = $i === 0 ? 'Today' : $date->format('D j');
+        }
+
+        return $tabs;
+    }
+
+    private function activityQuery(Child $child)
+    {
+        return DB::table('activities')
+            ->join('routines', 'routines.routine_id', '=', 'activities.routine_id')
+            ->where('activities.child_id', $child->child_id)
+            ->select('activities.*', 'routines.routine_date');
+    }
+
+    public function activities(Child $child, string $date): Collection
+    {
+        return $this->activityQuery($child)
+            ->where('routines.routine_date', $date)
+            ->orderBy('activities.sort_order')
+            ->orderBy('activities.activity_id')
+            ->get();
+    }
+
+    public function findActivity(Child $child, int $activityId): ?object
+    {
+        return $this->activityQuery($child)->where('activities.activity_id', $activityId)->first();
+    }
+
+    // Counts the activities by status between two dates.
+    public function countActivities(?Child $child, string $from, string $to): array
+    {
+        $count = ['total' => 0, 'Completed' => 0, 'In Progress' => 0, 'Not Started' => 0, 'Skipped' => 0, 'percent' => 0];
+
+        if (!$child) {
+            return $count;
+        }
+
+        $statuses = $this->activityQuery($child)
+            ->whereBetween('routines.routine_date', [$from, $to])
+            ->pluck('activities.status');
+
+        foreach ($statuses as $status) {
+            $count['total']++;
+            $count[$status] = ($count[$status] ?? 0) + 1;
+        }
+
+        if ($count['total'] > 0) {
+            $count['percent'] = (int) round($count['Completed'] / $count['total'] * 100);
+        }
+
+        return $count;
+    }
+
+    private function routineFor(Child $child, string $date, int $createdBy): int
+    {
+        $routine = DB::table('routines')
+            ->where('child_id', $child->child_id)
+            ->where('routine_date', $date)
+            ->orderBy('routine_id')
+            ->first();
+
+        if ($routine) {
+            return $routine->routine_id;
+        }
+
+        return DB::table('routines')->insertGetId([
+            'child_id' => $child->child_id,
+            'created_by_user_id' => $createdBy,
+            'routine_name' => 'Daily Routine',
+            'routine_date' => $date,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    public function addActivity(Child $child, int $createdBy, array $data, string $date): int
+    {
+        $routineId = $this->routineFor($child, $date, $createdBy);
+        $order = (int) DB::table('activities')->where('routine_id', $routineId)->max('sort_order') + 1;
+
+        return DB::table('activities')->insertGetId([
+            'routine_id' => $routineId,
+            'child_id' => $child->child_id,
+            'activity_name' => $data['name'],
+            'start_time' => $data['time'],
+            'duration' => $data['duration'],
+            'icon' => $data['icon'],
+            'instructions' => $data['instructions'] !== '' ? $data['instructions'] : null,
+            'sort_order' => $order,
+            'status' => 'Not Started',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    public function deleteActivity(Child $child, int $activityId): void
+    {
+        DB::table('activities')
+            ->where('child_id', $child->child_id)
+            ->where('activity_id', $activityId)
+            ->delete();
+    }
+
+    // $ids is the new order, for example [3, 1, 2]
+    public function reorderActivities(Child $child, array $ids): void
+    {
+        DB::transaction(function () use ($child, $ids) {
+            foreach (array_values($ids) as $position => $id) {
+                DB::table('activities')
+                    ->where('child_id', $child->child_id)
+                    ->where('activity_id', (int) $id)
+                    ->update(['sort_order' => $position + 1, 'updated_at' => now()]);
+            }
+        });
+    }
+
+    // ---------------------------------------------------------- requests
+
+    // All requests for this parent's children, newest first.
+    public function requests(User $parent): Collection
+    {
+        return DB::table('change_requests')
+            ->join('children', 'children.child_id', '=', 'change_requests.child_id')
+            ->leftJoin('activities', 'activities.activity_id', '=', 'change_requests.activity_id')
+            ->where('children.parent_id', $parent->user_id)
+            ->orderByDesc('change_requests.request_date')
+            ->orderByDesc('change_requests.request_id')
+            ->select('change_requests.*', 'children.child_name', 'activities.activity_name')
+            ->get();
+    }
+
+    public static function isPending(object $request): bool
+    {
+        return in_array($request->request_status, ['Pending', 'New'], true);
+    }
+
+    public function countPending(User $parent): int
+    {
+        return $this->requests($parent)->filter(fn ($r) => self::isPending($r))->count();
+    }
+
+    // The sentence shown on each card
+    public static function requestText(object $request): string
+    {
+        $name = $request->child_name;
+        $activity = $request->activity_name ?? 'an activity';
+
+        if ($request->request_type === 'Change Activity') {
+            return $name . ' wants to do a different activity (' . strtolower((string) $request->request_value) . ').';
+        }
+        if ($request->request_type === 'Give Up') {
+            return $name . ' feels tired and wants a break. ' . $activity . ' was skipped.';
+        }
+
+        return $name . ' needs help with ' . strtolower($activity) . '.';
+    }
+
+    public static function requestIcon(string $type): string
+    {
+        return match ($type) {
+            'Change Activity' => '🍀',
+            'Give Up' => '😴',
+            default => '🆘',
+        };
+    }
+
+    public static function requestColor(string $type): string
+    {
+        return match ($type) {
+            'Change Activity' => 'purple',
+            'Give Up' => 'yellow',
+            default => 'red',
+        };
+    }
+
+    // $decision is "approve", "dismiss" or "seen"
+    public function reviewRequest(User $parent, int $requestId, string $decision): void
+    {
+        $request = $this->requests($parent)->firstWhere('request_id', $requestId);
+
+        if (!$request) {
+            return;
+        }
+
+        DB::transaction(function () use ($parent, $request, $decision) {
+            $status = match ($decision) {
+                'approve' => 'Approved',
+                'dismiss' => 'Dismissed',
+                default => 'Seen',
+            };
+
+            DB::table('change_requests')->where('request_id', $request->request_id)->update([
+                'request_status' => $status,
+                'responded_by_user_id' => $parent->user_id,
+                'updated_at' => now(),
+            ]);
+
+            if ($decision !== 'approve' || !$request->activity_id) {
+                return;
+            }
+
+            $old = DB::table('activities')->where('activity_id', $request->activity_id)->first();
+
+            if (!$old) {
+                return;
+            }
+
+            // The new activity takes the place of the old one.
+            // The old one moves to the end of the list.
+            $last = (int) DB::table('activities')->where('routine_id', $old->routine_id)->max('sort_order');
+
+            DB::table('activities')->insert([
+                'routine_id' => $old->routine_id,
+                'child_id' => $old->child_id,
+                'activity_name' => (string) $request->request_value,
+                'start_time' => now()->format('H:i'),
+                'duration' => 15,
+                'icon' => self::CHANGE_OPTIONS[$request->request_value] ?? '⭐',
+                'sort_order' => $old->sort_order,
+                'status' => 'Not Started',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            DB::table('activities')->where('activity_id', $old->activity_id)->update([
+                'sort_order' => $last + 1,
+                'status' => 'Not Started',
+                'started_at' => null,
+                'updated_at' => now(),
+            ]);
+        });
+    }
+}

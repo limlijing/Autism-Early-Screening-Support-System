@@ -2,8 +2,11 @@
 
 use App\Http\Controllers\AdminAuthController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ChildrenController;
 use App\Http\Controllers\EmailVerificationController;
+use App\Http\Controllers\ParentController;
 use App\Http\Controllers\PasswordResetController;
+use App\Http\Controllers\RoutineController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -59,9 +62,33 @@ Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->n
 Route::middleware(['auth', 'role:parent'])->prefix('parent')->group(function () {
     Route::get('/welcome', [AuthController::class, 'showWelcome'])->name('parent.welcome');
 
-    // TODO: replace these placeholders when the Routine / Child Profile modules are migrated.
-    Route::view('/home', 'placeholder', ['title' => 'Parent Dashboard'])->name('parent.home');
-    Route::view('/children/create', 'placeholder', ['title' => 'Create Child Profile'])->name('parent.child-profile.create');
+    // Parent Mode pages (moved from routine/parent/*.php)
+    Route::get('/home', [ParentController::class, 'home'])->name('parent.home');
+    Route::get('/profile', [ParentController::class, 'profile'])->name('parent.profile');
+    Route::post('/profile', [ParentController::class, 'updateProfile'])->name('parent.profile.update');
+    Route::get('/mode', [ParentController::class, 'chooseMode'])->name('parent.mode');
+
+    // TODO: Routine module — Child Mode (routine/child/*.php) is not migrated yet.
+    Route::get('/child-mode', [ParentController::class, 'childMode'])->name('parent.child-mode');
+
+    // Daily Routine (was routine/parent/routine.php, daily.php, customise.php, add_activity.php, requests.php, progress.php)
+    Route::get('/routine', [RoutineController::class, 'index'])->name('parent.routine');
+    Route::get('/routine/daily', [RoutineController::class, 'daily'])->name('parent.routine.daily');
+    Route::get('/routine/customise', [RoutineController::class, 'customise'])->name('parent.routine.customise');
+    Route::post('/routine/customise', [RoutineController::class, 'saveCustomise'])->name('parent.routine.customise.save');
+    Route::get('/routine/activities/create', [RoutineController::class, 'createActivity'])->name('parent.routine.activities.create');
+    Route::post('/routine/activities', [RoutineController::class, 'storeActivity'])->name('parent.routine.activities.store');
+    Route::get('/routine/requests', [RoutineController::class, 'requests'])->name('parent.routine.requests');
+    Route::post('/routine/requests', [RoutineController::class, 'answerRequest'])->name('parent.routine.requests.answer');
+    Route::get('/routine/progress', [RoutineController::class, 'progress'])->name('parent.routine.progress');
+
+    // My Children (was routine/parent/children.php and child_form.php)
+    Route::get('/children', [ChildrenController::class, 'index'])->name('parent.children');
+    Route::post('/children', [ChildrenController::class, 'action'])->name('parent.children.action');
+    Route::get('/children/create', [ChildrenController::class, 'create'])->name('parent.child-profile.create');
+    Route::post('/children/create', [ChildrenController::class, 'store'])->name('parent.children.store');
+    Route::get('/children/{child}/edit', [ChildrenController::class, 'edit'])->whereNumber('child')->name('parent.children.edit');
+    Route::post('/children/{child}/edit', [ChildrenController::class, 'update'])->whereNumber('child')->name('parent.children.update');
 });
 
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
