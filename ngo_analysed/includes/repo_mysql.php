@@ -421,3 +421,79 @@ function repoReportScreeningRows(string $start, string $end): array
           WHERE s.SscreeningDate BETWEEN :start AND :end
           ORDER BY s.SscreeningDate, s.ScreeningID', [':start' => $start, ':end' => $end]);
 }
+
+// ============================ Screening Questions ============================
+
+function repoQuestions(): array
+{
+    global $pdo;
+    require_once __DIR__ . '/db.php';
+    return dbRows($pdo,
+        'SELECT q.*,
+                (SELECT COUNT(*) FROM Screening_Answer a WHERE a.SAQuestionID = q.QuestionID) AS used_count
+           FROM Screening_Question q
+          ORDER BY q.SQquestionNumber');
+}
+
+function repoQuestion(int $id): ?array
+{
+    global $pdo;
+    require_once __DIR__ . '/db.php';
+    $row = dbRow($pdo, 'SELECT * FROM Screening_Question WHERE QuestionID = :id', [':id' => $id]);
+    return $row ?: null;
+}
+
+function repoQuestionNumberExists(int $number, int $excludeId = 0): bool
+{
+    global $pdo;
+    require_once __DIR__ . '/db.php';
+    $count = (int)dbValue($pdo,
+        'SELECT COUNT(*) FROM Screening_Question WHERE SQquestionNumber = :n AND QuestionID <> :id',
+        [':n' => $number, ':id' => $excludeId]);
+    return $count > 0;
+}
+
+function repoSaveQuestion(int $id, int $number, string $text, string $status, string $admin): void
+{
+    global $pdo;
+    require_once __DIR__ . '/db.php';
+    if ($id > 0) {
+        $stmt = $pdo->prepare(
+            'UPDATE Screening_Question
+                SET SQquestionNumber = :n, SQquestionText = :t, SQactiveStatus = :s, SQAusername = :a
+              WHERE QuestionID = :id');
+        $stmt->execute([':n' => $number, ':t' => $text, ':s' => $status, ':a' => $admin, ':id' => $id]);
+    } else {
+        $stmt = $pdo->prepare(
+            'INSERT INTO Screening_Question (SQquestionNumber, SQquestionText, SQactiveStatus, SQAusername)
+             VALUES (:n, :t, :s, :a)');
+        $stmt->execute([':n' => $number, ':t' => $text, ':s' => $status, ':a' => $admin]);
+    }
+}
+
+function repoToggleQuestion(int $id, string $admin): ?string
+{
+    global $pdo;
+    require_once __DIR__ . '/db.php';
+    $current = dbValue($pdo, 'SELECT SQactiveStatus FROM Screening_Question WHERE QuestionID = :id', [':id' => $id]);
+    if (!$current) {
+        return null;
+    }
+    $new  = ($current === 'Active') ? 'Inactive' : 'Active';
+    $stmt = $pdo->prepare('UPDATE Screening_Question SET SQactiveStatus = :s, SQAusername = :a WHERE QuestionID = :id');
+    $stmt->execute([':s' => $new, ':a' => $admin, ':id' => $id]);
+    return $new;
+}
+
+function repoDeleteQuestion(int $id): bool
+{
+    global $pdo;
+    require_once __DIR__ . '/db.php';
+    $used = (int)dbValue($pdo, 'SELECT COUNT(*) FROM Screening_Answer WHERE SAQuestionID = :id', [':id' => $id]);
+    if ($used > 0) {
+        return false;
+    }
+    $stmt = $pdo->prepare('DELETE FROM Screening_Question WHERE QuestionID = :id');
+    $stmt->execute([':id' => $id]);
+    return true;
+}

@@ -143,21 +143,23 @@ foreach ($summaryRows as $r) {
 
 // ---- 5. Build Activity Logs Feed --------------------------------------------
 $activityLogs = [];
-foreach ($allRangeScreenings as $s) {$activityLogs[] = [
+foreach ($allRangeScreenings as $s) {
+    $activityLogs[] = [
         'time'  => $s['SscreeningDate'] . ' 12:00:00',
         'label' => date('d M Y', strtotime($s['SscreeningDate'])),
-        'text'  => $s['Cname'] . ' completed screening (' .$s['SRriskLevel'] . ' Risk)',
+        'text'  => $s['Cname'] . ' completed screening (' . $s['SRriskLevel'] . ' Risk)',
         'color' => $s['SRriskLevel'] === 'High' ? '#dc3545' : ($s['SRriskLevel'] === 'Moderate' ? '#ffc107' : '#198754'),
     ];
 }
-foreach ($allNotes as $n) {$activityLogs[] = [
+foreach ($allNotes as $n) {
+    $activityLogs[] = [
         'time'  => $n['SentDateTime'],
         'label' => date('d M Y', strtotime($n['SentDateTime'])),
-        'text'  => 'Note sent to ' . $n['Pname'] . ' for ' . $n['Cname'] . ' (' .$n['DeliveryStatus'] . ')',
+        'text'  => 'Note sent to ' . $n['Pname'] . ' for ' . $n['Cname'] . ' (' . $n['DeliveryStatus'] . ')',
         'color' => '#0d6efd',
     ];
 }
-usort($activityLogs, fn($a,$b) => strcmp($b['time'],$a['time']));
+usort($activityLogs, fn($a, $b) => strcmp($b['time'], $a['time']));
 $activityLogs = array_slice($activityLogs, 0, 7);
 
 $exportCsvUrl = 'dashboard.php?' . http_build_query([
@@ -324,7 +326,7 @@ reportTabs('statistics');
                         </tr>
                     </thead>
                     <tbody>
-                    <?php foreach ($summaryRows as$r): ?>
+                    <?php foreach ($summaryRows as $r): ?>
                         <tr>
                             <td class="text-nowrap"><?= e($r['SscreeningDate']) ?></td>
                             <td>
@@ -364,7 +366,7 @@ reportTabs('statistics');
         <div class="card p-3">
             <h6 class="mb-2">Screening Trend</h6>
             <?php if ($monthRows): ?>
-                <canvas id="monthChart" height="160"></canvas>
+                <div id="monthChartWrap"></div>
             <?php else: ?>
                 <p class="text-muted small mb-0">No monthly data for the selected dates.</p>
             <?php endif; ?>
@@ -374,14 +376,12 @@ reportTabs('statistics');
         <div class="card p-3">
             <h6 class="mb-2">Risk Distribution</h6>
             <?php if ($totalScreenings > 0): ?>
-                <div style="max-width:220px;margin:0 auto;">
-                    <canvas id="riskChart"></canvas>
-                </div>
+                <div id="riskChartWrap" style="max-width:220px;margin:0 auto;"></div>
                 <ul class="list-unstyled small mt-3 mb-0">
-                    <?php foreach ($riskPercent as $level =>$percent): ?>
+                    <?php foreach ($riskPercent as $level => $percent): ?>
                         <li class="d-flex justify-content-between align-items-center mb-1">
                             <span><?= riskBadge($level) ?></span>
-                            <span><strong><?= $risk[$level] ?></strong> (<?=$percent ?>%)</span>
+                            <span><strong><?= $risk[$level] ?></strong> (<?= $percent ?>%)</span>
                         </li>
                     <?php endforeach; ?>
                 </ul>
@@ -395,7 +395,7 @@ reportTabs('statistics');
             <h6 class="mb-2">Activity Logs</h6>
             <?php if ($activityLogs): ?>
                 <ul class="list-unstyled mb-0 small">
-                    <?php foreach ($activityLogs as$log): ?>
+                    <?php foreach ($activityLogs as $log): ?>
                         <li class="d-flex gap-2 py-2 border-bottom">
                             <span class="activity-dot" style="background:<?= e($log['color']) ?>;"></span>
                             <div>
@@ -420,7 +420,7 @@ reportTabs('statistics');
             <table class="table table-sm align-middle mb-0">
                 <thead><tr><th>Child</th><th>Parent</th><th>Date</th><th>Score</th><th class="no-print"></th></tr></thead>
                 <tbody>
-                <?php foreach ($highRiskChildren as$row): ?>
+                <?php foreach ($highRiskChildren as $row): ?>
                     <tr>
                         <td><?= e($row['Cname']) ?></td>
                         <td><?= e($row['Pname']) ?></td>
@@ -464,7 +464,7 @@ reportTabs('statistics');
     <div class="col-lg-4 d-flex flex-column gap-3">
         <div class="card p-3">
             <h6>Average total score per month</h6>
-            <?php if ($monthRows): ?><canvas id="scoreChart" height="170"></canvas>
+            <?php if ($monthRows): ?><div id="scoreChartWrap"></div>
             <?php else: ?><p class="text-muted small mb-0">No data.</p><?php endif; ?>
         </div>
         <div class="card p-3">
@@ -472,7 +472,7 @@ reportTabs('statistics');
             <table class="table table-sm mb-0">
                 <thead><tr><th>Status</th><th>Total</th></tr></thead>
                 <tbody>
-                <?php foreach ($activityRows as$row): ?>
+                <?php foreach ($activityRows as $row): ?>
                     <tr><td><?= e($row['status']) ?></td><td><?= (int)$row['total'] ?></td></tr>
                 <?php endforeach; ?>
                 <?php if (!$activityRows): ?><tr><td colspan="2" class="text-muted">No activity data.</td></tr><?php endif; ?>
@@ -488,7 +488,7 @@ reportTabs('statistics');
                 <table class="table table-sm mb-0">
                     <thead><tr><th>No.</th><th>Question</th><th>Yes</th><th>No</th></tr></thead>
                     <tbody>
-                    <?php foreach ($questionStats as$row): ?>
+                    <?php foreach ($questionStats as $row): ?>
                         <tr>
                             <td><?= (int)$row['num'] ?></td>
                             <td><?= e($row['text']) ?></td>
@@ -527,7 +527,6 @@ reportTabs('statistics');
     </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
 const riskData   = <?= json_encode(array_values($risk)) ?>;
 const months     = <?= json_encode(array_column($monthRows, 'ym')) ?>;
@@ -535,43 +534,140 @@ const monthly    = <?= json_encode(array_map('intval', array_column($monthRows, 
 const avgScores  = <?= json_encode(array_map('floatval', array_column($monthRows, 'avg_score'))) ?>;
 const detailsMap = <?= json_encode($detailsMap, 15) ?>;
 
-if (document.getElementById('riskChart')) {
-    new Chart(document.getElementById('riskChart'), {
-        type: 'doughnut',
-        data: {
-            labels: ['Low', 'Moderate', 'High'],
-            datasets: [{ data: riskData, backgroundColor: ['#198754', '#ffc107', '#dc3545'] }]
-        },
-        options: { plugins: { legend: { display: false } } }
+function renderSvgDonut(container, values, colors) {
+    const total = values.reduce((a, b) => a + b, 0);
+    if (!container || total <= 0) return;
+    const r = 52;
+    const c = 2 * Math.PI * r;
+    let offset = 0;
+    let circles = '';
+    values.forEach((val, idx) => {
+        if (val <= 0) return;
+        const len = (val / total) * c;
+        circles += `<circle cx="75" cy="75" r="${r}" fill="none" stroke="${colors[idx]}" stroke-width="22"
+            stroke-dasharray="${len.toFixed(2)} ${c.toFixed(2)}"
+            stroke-dashoffset="${(-offset).toFixed(2)}"
+            transform="rotate(-90 75 75)" />`;
+        offset += len;
     });
+    container.innerHTML = `
+        <svg viewBox="0 0 150 150" style="width:100%;max-width:190px;display:block;margin:0 auto;">
+            ${circles}
+            <text x="75" y="72" text-anchor="middle" font-size="20" font-weight="700" fill="#1f1f24">${total}</text>
+            <text x="75" y="89" text-anchor="middle" font-size="10" fill="#6c757d">Screenings</text>
+        </svg>`;
 }
-if (document.getElementById('monthChart')) {
-    new Chart(document.getElementById('monthChart'), {
-        type: 'line',
-        data: {
-            labels: months,
-            datasets: [{
-                label: 'Screenings',
-                data: monthly,
-                borderColor: '#0d6efd',
-                backgroundColor: 'rgba(13, 110, 253, 0.12)',
-                fill: true,
-                tension: 0.35
-            }]
-        },
-        options: { scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+
+function renderSvgLineChart(container, labels, values, strokeColor, fillColor, forcedMax) {
+    if (!container || !labels.length) return;
+    const w = 360, h = 175;
+    const padL = 28, padR = 16, padT = 20, padB = 28;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+    const maxVal = forcedMax ? forcedMax : Math.max(1, ...values);
+
+    let grid = '';
+    const steps = 4;
+    for (let i = 0; i <= steps; i++) {
+        const y = padT + (plotH * i) / steps;
+        const gridVal = Math.round(maxVal * (1 - i / steps));
+        grid += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${w - padR}" y2="${y.toFixed(1)}" stroke="#eceef2" stroke-width="1"/>`;
+        grid += `<text x="${padL - 6}" y="${(y + 3).toFixed(1)}" text-anchor="end" font-size="9" fill="#8a93a2">${gridVal}</text>`;
+    }
+
+    const pts = values.map((v, i) => {
+        const x = labels.length === 1 ? padL + plotW / 2 : padL + (plotW * i) / (labels.length - 1);
+        const y = padT + plotH - (v / maxVal) * plotH;
+        return { x, y, v, label: labels[i] };
     });
-}
-if (document.getElementById('scoreChart')) {
-    new Chart(document.getElementById('scoreChart'), {
-        type: 'line',
-        data: {
-            labels: months,
-            datasets: [{ label: 'Average score', data: avgScores, borderColor: '#b83a5c', tension: 0.3 }]
-        },
-        options: { scales: { y: { beginAtZero: true, max: 20 } } }
+
+    const linePts = pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+    const areaPts = `${pts[0].x.toFixed(1)},${(padT + plotH).toFixed(1)} ${linePts} ${pts[pts.length - 1].x.toFixed(1)},${(padT + plotH).toFixed(1)}`;
+
+    let dotsAndLabels = '';
+    const showEvery = labels.length > 8 ? 2 : 1;
+    pts.forEach((p, idx) => {
+        dotsAndLabels += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.8" fill="${strokeColor}" stroke="#fff" stroke-width="1.5"/>`;
+        dotsAndLabels += `<text x="${p.x.toFixed(1)}" y="${(p.y - 7).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334155">${p.v}</text>`;
+        if (idx % showEvery === 0) {
+            const shortLbl = p.label.length === 7 ? p.label.slice(2) : p.label;
+            dotsAndLabels += `<text x="${p.x.toFixed(1)}" y="${h - 8}" text-anchor="middle" font-size="9" fill="#64748b">${shortLbl}</text>`;
+        }
     });
+
+    container.innerHTML = `
+        <svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;display:block;">
+            ${grid}
+            ${pts.length > 1 ? `<polygon points="${areaPts}" fill="${fillColor}"/>` : ''}
+            ${pts.length > 1 ? `<polyline points="${linePts}" fill="none" stroke="${strokeColor}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
+            ${dotsAndLabels}
+        </svg>`;
 }
+
+// Render built-in SVG charts immediately so they are never blank
+renderSvgDonut(document.getElementById('riskChartWrap'), riskData, ['#198754', '#ffc107', '#dc3545']);
+renderSvgLineChart(document.getElementById('monthChartWrap'), months, monthly, '#0d6efd', 'rgba(13, 110, 253, 0.12)', null);
+renderSvgLineChart(document.getElementById('scoreChartWrap'), months, avgScores, '#b83a5c', 'rgba(184, 58, 92, 0.10)', 20);
+
+function upgradeToChartJs() {
+    if (typeof window.Chart === 'undefined') return;
+    const riskWrap = document.getElementById('riskChartWrap');
+    if (riskWrap) {
+        riskWrap.innerHTML = '<canvas id="riskChart"></canvas>';
+        new Chart(document.getElementById('riskChart'), {
+            type: 'doughnut',
+            data: {
+                labels: ['Low', 'Moderate', 'High'],
+                datasets: [{ data: riskData, backgroundColor: ['#198754', '#ffc107', '#dc3545'] }]
+            },
+            options: { plugins: { legend: { display: false } } }
+        });
+    }
+    const monthWrap = document.getElementById('monthChartWrap');
+    if (monthWrap) {
+        monthWrap.innerHTML = '<canvas id="monthChart" height="160"></canvas>';
+        new Chart(document.getElementById('monthChart'), {
+            type: 'line',
+            data: {
+                labels: months,
+                datasets: [{
+                    label: 'Screenings',
+                    data: monthly,
+                    borderColor: '#0d6efd',
+                    backgroundColor: 'rgba(13, 110, 253, 0.12)',
+                    fill: true,
+                    tension: 0.35
+                }]
+            },
+            options: { scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+        });
+    }
+    const scoreWrap = document.getElementById('scoreChartWrap');
+    if (scoreWrap) {
+        scoreWrap.innerHTML = '<canvas id="scoreChart" height="170"></canvas>';
+        new Chart(document.getElementById('scoreChart'), {
+            type: 'line',
+            data: {
+                labels: months,
+                datasets: [{ label: 'Average score', data: avgScores, borderColor: '#b83a5c', tension: 0.3 }]
+            },
+            options: { scales: { y: { beginAtZero: true, max: 20 } } }
+        });
+    }
+}
+
+(function loadChartJs() {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js';
+    s.onload = upgradeToChartJs;
+    s.onerror = function () {
+        const fallback = document.createElement('script');
+        fallback.src = 'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js';
+        fallback.onload = upgradeToChartJs;
+        document.body.appendChild(fallback);
+    };
+    document.body.appendChild(s);
+})();
 
 function escapeHtml(val) {
     return String(val ?? '')
@@ -673,4 +769,11 @@ function closeScreeningModal() {
     document.body.style.overflow = '';
 }
 
-document.addEventListener
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+        closeScreeningModal();
+    }
+});
+</script>
+
+<?php require 'includes/footer.php'; ?>

@@ -12,6 +12,7 @@ $menu = [
     'history'   => ['history.php',   'Screening History'],
     'reports'   => ['report.php',    'Reports'],
     'notes'     => ['notes.php',     'Recommendation Notes'],
+    'questions' => ['questions.php', 'Screening Questions']
 ];
 ?>
 <!DOCTYPE html>

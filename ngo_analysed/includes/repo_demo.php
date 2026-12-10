@@ -467,3 +467,134 @@ function repoReportScreeningRows(string $start, string $end): array
                                 'Cname' => $r['Cname'], 'Pname' => $r['Pname'],
                                 'SRscore' => $r['SRscore'], 'SRriskLevel' => $r['SRriskLevel']], $rows);
 }
+
+// ============================ Screening Questions ============================
+
+function repoQuestions(): array
+{
+    $data = S();
+    $usedCounts = [];
+    foreach ($data['answers'] as $a) {
+        $qid = (int)$a['SAQuestionID'];
+        $usedCounts[$qid] = ($usedCounts[$qid] ?? 0) + 1;
+    }
+
+    $rows = [];
+    foreach ($data['questions'] as $q) {
+        $qid = (int)$q['QuestionID'];
+        $rows[] = [
+            'QuestionID'       => $qid,
+            'SQquestionNumber' => (int)$q['SQquestionNumber'],
+            'SQquestionText'   => $q['SQquestionText'],
+            'SQactiveStatus'   => $q['SQactiveStatus'] ?? 'Active',
+            'SQAusername'      => $q['SQAusername'] ?? 'admin',
+            'used_count'       => $usedCounts[$qid] ?? 0,
+        ];
+    }
+
+    usort($rows, fn($a, $b) => $a['SQquestionNumber'] <=> $b['SQquestionNumber']);
+    return $rows;
+}
+
+function repoQuestion(int $id): ?array
+{
+    foreach (S()['questions'] as $q) {
+        if ((int)$q['QuestionID'] === $id) {
+            return [
+                'QuestionID'       => (int)$q['QuestionID'],
+                'SQquestionNumber' => (int)$q['SQquestionNumber'],
+                'SQquestionText'   => $q['SQquestionText'],
+                'SQactiveStatus'   => $q['SQactiveStatus'] ?? 'Active',
+                'SQAusername'      => $q['SQAusername'] ?? 'admin',
+            ];
+        }
+    }
+    return null;
+}
+
+function repoQuestionNumberExists(int $number, int $excludeId = 0): bool
+{
+    foreach (S()['questions'] as $q) {
+        if ((int)$q['SQquestionNumber'] === $number && (int)$q['QuestionID'] !== $excludeId) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function repoSaveQuestion(int $id, int $number, string $text, string $status, string $admin): void
+{
+    demoUpdate(function ($data) use ($id, $number, $text, $status, $admin) {
+        if ($id > 0) {
+            foreach ($data['questions'] as &$q) {
+                if ((int)$q['QuestionID'] === $id) {
+                    $q['SQquestionNumber'] = $number;
+                    $q['SQquestionText']   = $text;
+                    $q['SQactiveStatus']   = $status;
+                    $q['SQAusername']      = $admin;
+                    break;
+                }
+            }
+            unset($q);
+        } else {
+            if (isset($data['next']['QuestionID'])) {
+                $newId = (int)$data['next']['QuestionID']++;
+            } else {
+                $maxId = 0;
+                foreach ($data['questions'] as $item) {
+                    if ((int)$item['QuestionID'] > $maxId) {
+                        $maxId = (int)$item['QuestionID'];
+                    }
+                }
+                $newId = $maxId + 1;
+                $data['next']['QuestionID'] = $newId + 1;
+            }
+
+            $data['questions'][] = [
+                'QuestionID'       => $newId,
+                'SQquestionNumber' => $number,
+                'SQquestionText'   => $text,
+                'SQactiveStatus'   => $status,
+                'SQAusername'      => $admin,
+            ];
+        }
+        return $data;
+    });
+}
+
+function repoToggleQuestion(int $id, string $admin): ?string
+{
+    $newStatus = null;
+    demoUpdate(function ($data) use ($id, $admin, &$newStatus) {
+        foreach ($data['questions'] as &$q) {
+            if ((int)$q['QuestionID'] === $id) {
+                $current = $q['SQactiveStatus'] ?? 'Active';
+                $newStatus = ($current === 'Active') ? 'Inactive' : 'Active';
+                $q['SQactiveStatus'] = $newStatus;
+                $q['SQAusername']    = $admin;
+                break;
+            }
+        }
+        unset($q);
+        return $data;
+    });
+    return $newStatus;
+}
+
+function repoDeleteQuestion(int $id): bool
+{
+    foreach (S()['answers'] as $a) {
+        if ((int)$a['SAQuestionID'] === $id) {
+            return false; // Business Rule 6: cannot delete a question already used in answers
+        }
+    }
+
+    demoUpdate(function ($data) use ($id) {
+        $data['questions'] = array_values(array_filter(
+            $data['questions'],
+            fn($q) => (int)$q['QuestionID'] !== $id
+        ));
+        return $data;
+    });
+    return true;
+}
