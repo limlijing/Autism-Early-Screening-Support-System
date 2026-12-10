@@ -15,23 +15,17 @@
 // The report types the administrator can choose from (Business Rule 12)
 const REPORT_TYPES = ['Screening Records', 'Risk Distribution Summary', 'Activity Summary'];
 
-function getReportData(PDO $pdo, array $report): array
+function getReportData(array $report): array
 {
-    $dates = [':start' => $report['StartDate'], ':end' => $report['EndDate']];
+    $start = $report['StartDate'];
+    $end   = $report['EndDate'];
 
     switch ($report['ReportType']) {
 
         // ---- 1. Every screening record in the date range -----------------------
         case 'Screening Records':
-            $records = dbRows($pdo,
-                'SELECT s.ScreeningID, s.SscreeningDate, c.Cname, p.Pname, r.SRscore, r.SRriskLevel
-                   FROM Screening s
-                   JOIN Child c            ON c.ChildID = s.SChildID
-                   JOIN Parent p           ON p.Pemail  = c.CPemail
-                   JOIN Screening_Result r ON r.SRScreeningID = s.ScreeningID
-                  WHERE s.SscreeningDate BETWEEN :start AND :end
-                  ORDER BY s.SscreeningDate, s.ScreeningID', $dates);
-            $rows = [];
+            $records = repoReportScreeningRows($start, $end);
+            $rows    = [];
             foreach ($records as $r) {
                 $rows[] = [$r['ScreeningID'], $r['SscreeningDate'], $r['Cname'], $r['Pname'],
                            $r['SRscore'] . ' / 20', $r['SRriskLevel']];
@@ -42,18 +36,9 @@ function getReportData(PDO $pdo, array $report): array
 
         // ---- 2. How many screenings in each risk level (no personal data) -------
         case 'Risk Distribution Summary':
-            $counts = dbRows($pdo,
-                'SELECT r.SRriskLevel AS risk, COUNT(*) AS total
-                   FROM Screening s
-                   JOIN Screening_Result r ON r.SRScreeningID = s.ScreeningID
-                  WHERE s.SscreeningDate BETWEEN :start AND :end
-                  GROUP BY r.SRriskLevel', $dates);
-            $byLevel = ['Low' => 0, 'Moderate' => 0, 'High' => 0];
-            foreach ($counts as $c) {
-                $byLevel[$c['risk']] = (int)$c['total'];
-            }
-            $total = array_sum($byLevel);
-            $rows  = [];
+            $byLevel = repoRiskCounts($start, $end);
+            $total   = array_sum($byLevel);
+            $rows    = [];
             foreach ($byLevel as $level => $count) {
                 $percent = $total > 0 ? round($count / $total * 100, 1) : 0;
                 $rows[]  = [$level, $count, $percent . '%'];
@@ -65,13 +50,8 @@ function getReportData(PDO $pdo, array $report): array
 
         // ---- 3. Daily routine activities by status (from the Daily Routine module)
         case 'Activity Summary':
-            $counts = dbRows($pdo,
-                'SELECT ActivityStatus AS status, COUNT(*) AS total
-                   FROM Activity_Progress
-                  WHERE DATE(UpdateDateTime) BETWEEN :start AND :end
-                  GROUP BY ActivityStatus
-                  ORDER BY ActivityStatus', $dates);
-            $rows = [];
+            $counts = repoActivityStatsInRange($start, $end);
+            $rows   = [];
             foreach ($counts as $c) {
                 $rows[] = [$c['status'], (int)$c['total']];
             }

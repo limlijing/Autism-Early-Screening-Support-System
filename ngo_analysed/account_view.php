@@ -1,16 +1,9 @@
 <?php
 /*
- * account_view.php  -  details of ONE parent or ONE child (opened with the "View" button)
- *
- *   account_view.php?type=parent&id=lee@example.com
- *   account_view.php?type=child&id=1
- *
- * View only (Business Rule 9): nothing can be changed here.
- * The MyKid number is hidden except for the last 4 digits.
+ * account_view.php  -  details of ONE parent or ONE child
  */
-require 'includes/auth.php';
-require 'includes/db.php';
-require 'includes/functions.php';
+require_once 'includes/auth.php';
+require_once 'includes/repo.php';
 
 $pageTitle  = 'Report Management';
 $activePage = 'accounts';
@@ -18,35 +11,18 @@ $activePage = 'accounts';
 $type = $_GET['type'] ?? '';
 $id   = $_GET['id'] ?? '';
 
-$parent = $child = null;
+$parent = $child = $latest = null;
 $children = [];
 
 if ($type === 'parent') {
-    $parent = dbRow($pdo, 'SELECT * FROM Parent WHERE Pemail = :id', [':id' => $id]);
+    $parent = repoParent($id);
     if ($parent) {
-        // the children of this parent, with the number of screenings and the latest risk level
-        $children = dbRows($pdo,
-            'SELECT c.ChildID, c.Cname, c.Cdateofbirth, c.Cgender,
-                    (SELECT COUNT(*) FROM Screening s WHERE s.SChildID = c.ChildID) AS screenings,
-                    (SELECT r.SRriskLevel
-                       FROM Screening s JOIN Screening_Result r ON r.SRScreeningID = s.ScreeningID
-                      WHERE s.SChildID = c.ChildID
-                      ORDER BY s.SscreeningDate DESC, s.ScreeningID DESC LIMIT 1) AS latest_risk
-               FROM Child c WHERE c.CPemail = :id ORDER BY c.Cname', [':id' => $id]);
+        $children = repoChildrenOfParent($id);
     }
 } elseif ($type === 'child') {
-    $child = dbRow($pdo,
-        'SELECT c.*, p.Pname, p.Pemail,
-                (SELECT COUNT(*) FROM Screening s WHERE s.SChildID = c.ChildID) AS screenings
-           FROM Child c JOIN Parent p ON p.Pemail = c.CPemail
-          WHERE c.ChildID = :id', [':id' => (int)$id]);
+    $child = repoChild((int)$id);
     if ($child) {
-        // the latest screening of the child (used for the risk level and the "Write note" button)
-        $latest = dbRow($pdo,
-            'SELECT s.ScreeningID, s.SscreeningDate, r.SRscore, r.SRriskLevel
-               FROM Screening s JOIN Screening_Result r ON r.SRScreeningID = s.ScreeningID
-              WHERE s.SChildID = :id ORDER BY s.SscreeningDate DESC, s.ScreeningID DESC LIMIT 1',
-            [':id' => (int)$id]);
+        $latest = repoLatestScreening((int)$id);
     }
 }
 

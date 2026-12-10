@@ -1,30 +1,24 @@
 <?php
 /*
  * report_export.php  -  downloads one report as a CSV file (opens in Excel).
- *
- * CSV is a plain text file with commas between the columns. Excel opens it directly.
- * (A real .xlsx file would need an extra library such as PhpSpreadsheet.)
  */
-require 'includes/auth.php';
-require 'includes/db.php';
-require 'includes/functions.php';
-require 'includes/report_data.php';
+require_once 'includes/auth.php';
+require_once 'includes/repo.php';
+require_once 'includes/report_data.php';
 
-$report = dbRow($pdo, 'SELECT * FROM Report WHERE ReportID = :id AND RAusername = :admin',
-                [':id' => (int)($_GET['id'] ?? 0), ':admin' => $adminUsername]);
+$report = repoReport((int)($_GET['id'] ?? 0), $adminUsername);
 if (!$report) {
     setFlash('danger', 'Report not found.');
     header('Location: report.php');
     exit;
 }
 
-$data = getReportData($pdo, $report);
+$data = getReportData($report);
 
-// Tell the browser: this is a file to download, not a web page
 header('Content-Type: text/csv; charset=UTF-8');
 header('Content-Disposition: attachment; filename="report_' . (int)$report['ReportID'] . '.csv"');
 
-echo "\xEF\xBB\xBF";                        // BOM: makes Excel read the letters correctly
+echo "\xEF\xBB\xBF";
 $out = fopen('php://output', 'w');
 fputcsv($out, [$data['title']], ',', '"', '');
 fputcsv($out, ['Date range', $report['StartDate'] . ' to ' . $report['EndDate']], ',', '"', '');

@@ -1,261 +1,676 @@
 <?php
 /*
  * dashboard.php  -  Process 6.4  Monitor and Analyse Screening Data
- *
- * What this page does (read it from top to bottom):
- *   1. Checks the administrator is logged in.
- *   2. Reads the date filter (default = last 12 months).
- *   3. Runs SQL queries to get the numbers.   (Queries f, g, h, i, j, k, l, m, o)
- *   4. Shows the numbers as cards, charts and tables.
  */
-require 'includes/auth.php';       // 1. must be logged in
-require 'includes/db.php';         //    database connection ($pdo)
-require 'includes/functions.php';  //    helper functions
+require_once 'includes/auth.php';
+require_once 'includes/repo.php';
 
 $pageTitle  = 'Report Management';
 $activePage = 'dashboard';
 
-// ---- 2. Date filter ---------------------------------------------------------
+// ---- 1. Filters -------------------------------------------------------------
 $defaultStart = date('Y-m-d', strtotime('-12 months'));
 $defaultEnd   = date('Y-m-d');
-$start = $_GET['start'] ?? $defaultStart;
-$end   = $_GET['end']   ?? $defaultEnd;
 
-// Business Rule 11: both must be real dates and the start must not be after the end
-if (!isValidDate($start) || !isValidDate($end) || $start > $end) {
+$start      = $_GET['start']  ?? $defaultStart;
+$end        = $_GET['end']    ?? $defaultEnd;
+$riskFilter = $_GET['risk']   ?? '';
+$status     = $_GET['status'] ?? '';
+
+if (!isValidDate($start) or !isValidDate($end) or $start > $end) {
     setFlash('warning', 'Invalid date range: the start date must not be later than the end date. Showing the last 12 months.');
     $start = $defaultStart;
     $end   = $defaultEnd;
 }
-$range = [':start' => $start, ':end' => $end];   // values given to the SQL queries
-
-// ---- 3. Queries -------------------------------------------------------------
-// (m) total registered parents and children
-$totalParents  = dbValue($pdo, 'SELECT COUNT(*) FROM Parent');
-$totalChildren = dbValue($pdo, 'SELECT COUNT(*) FROM Child');
-
-// (f) total screenings completed in the date range
-$totalScreenings = dbValue($pdo,
-    'SELECT COUNT(*) FROM Screening WHERE SscreeningDate BETWEEN :start AND :end', $range);
-
-// (g) number of screenings for each risk level in the date range
-$riskRows = dbRows($pdo,
-    'SELECT r.SRriskLevel AS risk, COUNT(*) AS total
-       FROM Screening s
-       JOIN Screening_Result r ON r.SRScreeningID = s.ScreeningID
-      WHERE s.SscreeningDate BETWEEN :start AND :end
-      GROUP BY r.SRriskLevel', $range);
-
-$risk = ['Low' => 0, 'Moderate' => 0, 'High' => 0];      // start every level at 0
-foreach ($riskRows as $row) {
-    $risk[$row['risk']] = (int)$row['total'];
+if (!in_array($riskFilter, ['', 'Low', 'Moderate', 'High'], true)) {
+    $riskFilter = '';
 }
-// (h) percentage of each risk level
+if (!in_array($status, ['', 'Completed', 'Pending Review'], true)) {
+    $status = '';
+}
+
+// ---- 2. Core Data via Repository --------------------------------------------
+$totalParents     = repoCountParents();
+$totalChildren    = repoCountChildren();
+$totalUsers       = $totalParents + $totalChildren;
+$totalScreenings  = repoCountScreenings($start, $end);
+$risk             = repoRiskCounts($start, $end);
+$monthRows        = repoMonthlyStats($start, $end);
+$highRiskChildren = repoHighRiskChildren();
+$notScreened      = repoNotScreened($start, $end);
+$questionStats    = repoQuestionStats($start, $end);
+$activityRows     = repoActivityStats();
+
 $riskPercent = [];
 foreach ($risk as $level => $count) {
     $riskPercent[$level] = $totalScreenings > 0 ? round($count / $totalScreenings * 100, 1) : 0;
 }
 
-// (j) number of screenings and average total score for each month
-$monthRows = dbRows($pdo,
-    "SELECT DATE_FORMAT(s.SscreeningDate, '%Y-%m') AS ym,
-            COUNT(*)                 AS total,
-            ROUND(AVG(r.SRscore), 1) AS avg_score
-       FROM Screening s
-       JOIN Screening_Result r ON r.SRScreeningID = s.ScreeningID
-      WHERE s.SscreeningDate BETWEEN :start AND :end
-      GROUP BY ym
-      ORDER BY ym", $range);
+// Map recommendation notes by ScreeningID to determine Completed vs Pending Review
+$allNotes = repoNotes('', '');
+$notesByScreening = [];
+foreach ($allNotes as $n) {
+    $notesByScreening[(int)$n['NScreeningID']][] = $n;
+}
 
-// (i) children whose LATEST screening is High risk
-$highRiskChildren = dbRows($pdo,
-    "SELECT c.ChildID, c.Cname, p.Pname, s.SscreeningDate, r.SRscore, s.ScreeningID
-       FROM Child c
-       JOIN Parent p           ON p.Pemail = c.CPemail
-       JOIN Screening s        ON s.SChildID = c.ChildID
-       JOIN Screening_Result r ON r.SRScreeningID = s.ScreeningID
-      WHERE s.SscreeningDate = (SELECT MAX(s2.SscreeningDate) FROM Screening s2 WHERE s2.SChildID = c.ChildID)
-        AND r.SRriskLevel = 'High'
-      ORDER BY s.SscreeningDate DESC");
+// Fetch screenings for the selected date range
+$allRangeScreenings = repoScreeningRecords($start, $end, '');
+$pendingReviewsCount = 0;
+foreach ($allRangeScreenings as $s) {
+    $hasNote = !empty($notesByScreening[(int)$s['ScreeningID']]);
+    if ($s['SRriskLevel'] !== 'Low' && !$hasNote) {
+        $pendingReviewsCount++;
+    }
+}
 
-// (l) children with NO screening in the date range
-$notScreened = dbRows($pdo,
-    'SELECT c.ChildID, c.Cname, p.Pname
-       FROM Child c
-       JOIN Parent p ON p.Pemail = c.CPemail
-      WHERE c.ChildID NOT IN (SELECT SChildID FROM Screening WHERE SscreeningDate BETWEEN :start AND :end)
-      ORDER BY c.Cname', $range);
+// Build filtered Screening Summary rows
+$rawSummary = repoScreeningRecords($start, $end, $riskFilter);
+$summaryRows = [];
+foreach ($rawSummary as $r) {
+    $sid = (int)$r['ScreeningID'];
+    $hasNote = !empty($notesByScreening[$sid]);
+    $rowStatus = ($r['SRriskLevel'] !== 'Low' && !$hasNote) ? 'Pending Review' : 'Completed';
+    if ($status !== '' && $rowStatus !== $status) {
+        continue;
+    }
+    $r['ReviewStatus'] = $rowStatus;
+    $summaryRows[] = $r;
+}
 
-// (k) number of Yes and No answers for each question (inside the date range)
-$questionStats = dbRows($pdo,
-    "SELECT q.SQquestionNumber AS num, q.SQquestionText AS text,
-            SUM(CASE WHEN a.SAanswerValue = 'Yes' THEN 1 ELSE 0 END) AS yes_count,
-            SUM(CASE WHEN a.SAanswerValue = 'No'  THEN 1 ELSE 0 END) AS no_count
-       FROM Screening_Question q
-       LEFT JOIN (SELECT a2.*
-                    FROM Screening_Answer a2
-                    JOIN Screening s ON s.ScreeningID = a2.SAScreeningID
-                   WHERE s.SscreeningDate BETWEEN :start AND :end) a
-              ON a.SAQuestionID = q.QuestionID
-      GROUP BY q.QuestionID, q.SQquestionNumber, q.SQquestionText
-      ORDER BY q.SQquestionNumber", $range);
+// ---- 3. Quick CSV Export (before HTML output) -------------------------------
+if (isset($_GET['export']) && $_GET['export'] === 'csv') {
+    header('Content-Type: text/csv; charset=UTF-8');
+    header('Content-Disposition: attachment; filename="screening_summary_' . date('Ymd_His') . '.csv"');
+    echo "\xEF\xBB\xBF";
+    $out = fopen('php://output', 'w');
+    fputcsv($out, ['Screening Summary Report'], ',', '"', '');
+    fputcsv($out, ['Date range', $start . ' to ' . $end], ',', '"', '');
+    fputcsv($out, ['Risk filter', $riskFilter ?: 'All'], ',', '"', '');
+    fputcsv($out, ['Status filter', $status ?: 'All'], ',', '"', '');
+    fputcsv($out, [], ',', '"', '');
+    fputcsv($out, ['Screening ID', 'Date', 'Child Name', 'Parent', 'Score', 'Status', 'Risk Level'], ',', '"', '');
+    foreach ($summaryRows as $r) {
+        fputcsv($out, [
+            '#' . $r['ScreeningID'],
+            $r['SscreeningDate'],
+            $r['Cname'],
+            $r['Pname'],
+            $r['SRscore'] . ' / 20',
+            $r['ReviewStatus'],
+            $r['SRriskLevel'],
+        ], ',', '"', '');
+    }
+    fclose($out);
+    exit;
+}
 
-// (o) daily routine activities: completed / in progress / skipped (from the Daily Routine module)
-$activityRows = dbRows($pdo,
-    'SELECT ActivityStatus AS status, COUNT(*) AS total FROM Activity_Progress GROUP BY ActivityStatus');
+// ---- 4. Build Detailed Payload for the "View" Modal -------------------------
+$childCache = [];
+$detailsMap = [];
+foreach ($summaryRows as $r) {
+    $sid = (int)$r['ScreeningID'];
+    $cid = (int)$r['ChildID'];
 
-// ---- 4. Show the page -------------------------------------------------------
+    if (!isset($childCache[$cid])) {
+        $childCache[$cid] = repoChild($cid);
+    }
+    $childInfo = $childCache[$cid];
+    $answers   = repoAnswers($sid);
+    $rowNotes  = $notesByScreening[$sid] ?? [];
+
+    $detailsMap[$sid] = [
+        'screeningId' => $sid,
+        'date'        => $r['SscreeningDate'],
+        'score'       => (int)$r['SRscore'],
+        'riskLevel'   => $r['SRriskLevel'],
+        'status'      => $r['ReviewStatus'],
+        'childId'     => $cid,
+        'childName'   => $r['Cname'],
+        'childAge'    => $childInfo ? ageText($childInfo['Cdateofbirth']) : '-',
+        'childDob'    => $childInfo ? ($childInfo['Cdateofbirth'] ?: '-') : '-',
+        'childGender' => $childInfo ? ($childInfo['Cgender'] ?: '-') : '-',
+        'childMykad'  => $childInfo ? maskMykad($childInfo['CMykad'] ?? '') : '-',
+        'parentName'  => $r['Pname'],
+        'parentEmail' => $r['Pemail'],
+        'answers'     => $answers,
+        'notes'       => array_map(fn($n) => [
+            'message' => $n['NoteMessage'],
+            'sent'    => $n['SentDateTime'],
+            'status'  => $n['DeliveryStatus'],
+        ], $rowNotes),
+    ];
+}
+
+// ---- 5. Build Activity Logs Feed --------------------------------------------
+$activityLogs = [];
+foreach ($allRangeScreenings as $s) {$activityLogs[] = [
+        'time'  => $s['SscreeningDate'] . ' 12:00:00',
+        'label' => date('d M Y', strtotime($s['SscreeningDate'])),
+        'text'  => $s['Cname'] . ' completed screening (' .$s['SRriskLevel'] . ' Risk)',
+        'color' => $s['SRriskLevel'] === 'High' ? '#dc3545' : ($s['SRriskLevel'] === 'Moderate' ? '#ffc107' : '#198754'),
+    ];
+}
+foreach ($allNotes as $n) {$activityLogs[] = [
+        'time'  => $n['SentDateTime'],
+        'label' => date('d M Y', strtotime($n['SentDateTime'])),
+        'text'  => 'Note sent to ' . $n['Pname'] . ' for ' . $n['Cname'] . ' (' .$n['DeliveryStatus'] . ')',
+        'color' => '#0d6efd',
+    ];
+}
+usort($activityLogs, fn($a,$b) => strcmp($b['time'],$a['time']));
+$activityLogs = array_slice($activityLogs, 0, 7);
+
+$exportCsvUrl = 'dashboard.php?' . http_build_query([
+    'start'  => $start,
+    'end'    => $end,
+    'risk'   => $riskFilter,
+    'status' => $status,
+    'export' => 'csv',
+]);
+
+// ---- 6. Render Page ---------------------------------------------------------
 require 'includes/header.php';
-reportTabs('statistics');           // tabs: Account Management | Statistics
+reportTabs('statistics');
 ?>
 
-<!-- Date filter form (Process 6.2 style filter, applied to the whole dashboard) -->
-<form method="get" class="row g-2 align-items-end mb-4">
-    <div class="col-auto">
-        <label class="form-label mb-0">From</label>
-        <input type="date" name="start" class="form-control" value="<?= e($start) ?>">
+<style>
+.kpi-card {
+    border: 1px solid #eceef2;
+    border-radius: 12px;
+    transition: transform .15s ease, box-shadow .15s ease;
+}
+.kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, .06);
+}
+.kpi-value {
+    font-size: 1.9rem;
+    font-weight: 700;
+    line-height: 1.15;
+}
+.activity-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+    margin-top: 6px;
+}
+.detail-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, .55);
+    z-index: 1050;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+}
+.detail-modal-backdrop.open {
+    display: flex;
+}
+.detail-modal-box {
+    background: #fff;
+    border-radius: 14px;
+    width: 100%;
+    max-width: 820px;
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, .2);
+    overflow: hidden;
+}
+.detail-modal-body {
+    overflow-y: auto;
+    padding: 1.25rem 1.5rem;
+}
+@media print {
+    .no-print, form, .btn, nav, .nav-tabs { display: none !important; }
+    .card { border: 1px solid #ddd !important; box-shadow: none !important; break-inside: avoid; }
+}
+</style>
+
+<!-- Filter & Quick Export Bar -->
+<form method="get" class="card p-3 mb-4 no-print">
+    <div class="row g-2 align-items-end">
+        <div class="col-6 col-md-2">
+            <label class="form-label small text-muted mb-1">Risk Level</label>
+            <select name="risk" class="form-select form-select-sm">
+                <option value="">All Risk Levels</option>
+                <?php foreach (['Low', 'Moderate', 'High'] as $lvl): ?>
+                    <option value="<?= $lvl ?>" <?= $riskFilter === $lvl ? 'selected' : '' ?>><?= $lvl ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small text-muted mb-1">Status</label>
+            <select name="status" class="form-select form-select-sm">
+                <option value="">All Status</option>
+                <option value="Completed" <?= $status === 'Completed' ? 'selected' : '' ?>>Completed</option>
+                <option value="Pending Review" <?= $status === 'Pending Review' ? 'selected' : '' ?>>Pending Review</option>
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small text-muted mb-1">From</label>
+            <input type="date" name="start" class="form-control form-control-sm" value="<?= e($start) ?>">
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small text-muted mb-1">To</label>
+            <input type="date" name="end" class="form-control form-control-sm" value="<?= e($end) ?>">
+        </div>
+        <div class="col-12 col-md-4 d-flex flex-wrap gap-2 justify-content-md-end">
+            <button class="btn btn-sm btn-danger px-3">Apply</button>
+            <a href="dashboard.php" class="btn btn-sm btn-outline-secondary">Reset</a>
+            <a href="<?= e($exportCsvUrl) ?>" class="btn btn-sm btn-primary">Export CSV</a>
+            <button type="button" class="btn btn-sm btn-success" onclick="window.print()">Export PDF</button>
+        </div>
     </div>
-    <div class="col-auto">
-        <label class="form-label mb-0">To</label>
-        <input type="date" name="end" class="form-control" value="<?= e($end) ?>">
-    </div>
-    <div class="col-auto"><button class="btn btn-danger">Apply</button></div>
-    <div class="col-auto"><a href="dashboard.php" class="btn btn-outline-secondary">Reset</a></div>
 </form>
 
-<!-- Number cards -->
+<!-- 4 KPI Cards -->
 <div class="row g-3 mb-4">
-    <div class="col-6 col-lg-3"><div class="card stat-card p-3">
-        <div class="text-muted">Registered parents</div><div class="stat-number"><?= (int)$totalParents ?></div></div></div>
-    <div class="col-6 col-lg-3"><div class="card stat-card p-3">
-        <div class="text-muted">Registered children</div><div class="stat-number"><?= (int)$totalChildren ?></div></div></div>
-    <div class="col-6 col-lg-3"><div class="card stat-card p-3">
-        <div class="text-muted">Screenings (selected dates)</div><div class="stat-number"><?= (int)$totalScreenings ?></div></div></div>
-    <div class="col-6 col-lg-3"><div class="card stat-card p-3">
-        <div class="text-muted">High risk screenings</div><div class="stat-number"><?= $risk['High'] ?></div></div></div>
+    <div class="col-6 col-lg-3">
+        <div class="card kpi-card p-3 h-100">
+            <div class="text-muted small">Total Users</div>
+            <div class="kpi-value mt-1"><?= (int)$totalUsers ?></div>
+            <div class="small text-muted mt-1"><?= (int)$totalParents ?> parents &middot; <?= (int)$totalChildren ?> children</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card kpi-card p-3 h-100">
+            <div class="text-muted small">Completed Screenings</div>
+            <div class="kpi-value mt-1"><?= (int)$totalScreenings ?></div>
+            <div class="small text-muted mt-1">In selected date range</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card kpi-card p-3 h-100">
+            <div class="text-muted small">Pending Reviews</div>
+            <div class="kpi-value text-warning mt-1"><?= (int)$pendingReviewsCount ?></div>
+            <div class="small text-muted mt-1">Moderate/High without note</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card kpi-card p-3 h-100">
+            <div class="text-muted small">Flagged Cases</div>
+            <div class="kpi-value text-danger mt-1"><?= (int)$risk['High'] ?></div>
+            <div class="small text-muted mt-1">High-risk screenings</div>
+        </div>
+    </div>
 </div>
 
-<!-- Charts -->
+<!-- Main 2-Column Layout -->
 <div class="row g-3 mb-4">
-    <div class="col-lg-4"><div class="card p-3">
-        <h6>Risk level distribution</h6>
-        <?php if ($totalScreenings > 0): ?>
-            <canvas id="riskChart"></canvas>
-            <ul class="list-unstyled small mt-3 mb-0">
-                <?php foreach ($riskPercent as $level => $percent): ?>
-                    <li><?= riskBadge($level) ?> <?= $risk[$level] ?> screenings (<?= $percent ?>%)</li>
+    <!-- Left Column: Screening Summary Table -->
+    <div class="col-lg-8">
+        <div class="card p-3 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h5 class="mb-0">Screening Summary</h5>
+                    <small class="text-muted">Showing <?= count($summaryRows) ?> screening record(s). Click <strong>View</strong> to inspect full answers and notes.</small>
+                </div>
+                <a href="records.php" class="btn btn-sm btn-outline-secondary no-print">Full Records</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Date</th>
+                            <th>Child Name</th>
+                            <th>Parent</th>
+                            <th>Status</th>
+                            <th>Risk Level</th>
+                            <th class="no-print text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    <?php foreach ($summaryRows as$r): ?>
+                        <tr>
+                            <td class="text-nowrap"><?= e($r['SscreeningDate']) ?></td>
+                            <td>
+                                <strong><?= e($r['Cname']) ?></strong>
+                                <div class="small text-muted">#<?= (int)$r['ScreeningID'] ?> &middot; Score <?= (int)$r['SRscore'] ?>/20</div>
+                            </td>
+                            <td><?= e($r['Pname']) ?></td>
+                            <td>
+                                <?php if ($r['ReviewStatus'] === 'Completed'): ?>
+                                    <span class="badge text-bg-success">Completed</span>
+                                <?php else: ?>
+                                    <span class="badge text-bg-warning">Pending Review</span>
+                                <?php endif; ?>
+                            </td>
+                            <td><?= riskBadge($r['SRriskLevel']) ?></td>
+                            <td class="no-print text-end text-nowrap">
+                                <button type="button"
+                                        class="btn btn-sm btn-primary px-3"
+                                        onclick="openScreeningModal(<?= (int)$r['ScreeningID'] ?>)">
+                                    View
+                                </button>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                    <?php if (!$summaryRows): ?>
+                        <tr><td colspan="6" class="text-muted text-center py-4">No screening records match your filter.</td></tr>
+                    <?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Screening Trend, Risk Distribution, Activity Logs -->
+    <div class="col-lg-4 d-flex flex-column gap-3">
+        <!-- Screening Trend -->
+        <div class="card p-3">
+            <h6 class="mb-2">Screening Trend</h6>
+            <?php if ($monthRows): ?>
+                <canvas id="monthChart" height="160"></canvas>
+            <?php else: ?>
+                <p class="text-muted small mb-0">No monthly data for the selected dates.</p>
+            <?php endif; ?>
+        </div>
+
+        <!-- Risk Distribution -->
+        <div class="card p-3">
+            <h6 class="mb-2">Risk Distribution</h6>
+            <?php if ($totalScreenings > 0): ?>
+                <div style="max-width:220px;margin:0 auto;">
+                    <canvas id="riskChart"></canvas>
+                </div>
+                <ul class="list-unstyled small mt-3 mb-0">
+                    <?php foreach ($riskPercent as $level =>$percent): ?>
+                        <li class="d-flex justify-content-between align-items-center mb-1">
+                            <span><?= riskBadge($level) ?></span>
+                            <span><strong><?= $risk[$level] ?></strong> (<?=$percent ?>%)</span>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            <?php else: ?>
+                <p class="text-muted small mb-0">No screening data for the selected dates.</p>
+            <?php endif; ?>
+        </div>
+
+        <!-- Activity Logs -->
+        <div class="card p-3">
+            <h6 class="mb-2">Activity Logs</h6>
+            <?php if ($activityLogs): ?>
+                <ul class="list-unstyled mb-0 small">
+                    <?php foreach ($activityLogs as$log): ?>
+                        <li class="d-flex gap-2 py-2 border-bottom">
+                            <span class="activity-dot" style="background:<?= e($log['color']) ?>;"></span>
+                            <div>
+                                <div><?= e($log['text']) ?></div>
+                                <div class="text-muted" style="font-size:0.78rem;"><?= e($log['label']) ?></div>
+                            </div>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            <?php else: ?>
+                <p class="text-muted small mb-0">No recent activity.</p>
+            <?php endif; ?>
+        </div>
+    </div>
+</div>
+
+<!-- Detailed Analytics Section -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-6">
+        <div class="card p-3 h-100">
+            <h6>Children with High risk in their latest screening</h6>
+            <table class="table table-sm align-middle mb-0">
+                <thead><tr><th>Child</th><th>Parent</th><th>Date</th><th>Score</th><th class="no-print"></th></tr></thead>
+                <tbody>
+                <?php foreach ($highRiskChildren as$row): ?>
+                    <tr>
+                        <td><?= e($row['Cname']) ?></td>
+                        <td><?= e($row['Pname']) ?></td>
+                        <td><?= e($row['SscreeningDate']) ?></td>
+                        <td><?= (int)$row['SRscore'] ?></td>
+                        <td class="no-print text-end text-nowrap">
+                            <button type="button" class="btn btn-sm btn-outline-primary" onclick="openScreeningModal(<?= (int)$row['ScreeningID'] ?>)">Details</button>
+                            <a class="btn btn-sm btn-outline-danger" href="notes.php?screening_id=<?= (int)$row['ScreeningID'] ?>">Write note</a>
+                        </td>
+                    </tr>
                 <?php endforeach; ?>
-            </ul>
-        <?php else: ?><p class="text-muted mb-0">No screening data for the selected dates.</p><?php endif; ?>
-    </div></div>
+                <?php if (!$highRiskChildren): ?><tr><td colspan="5" class="text-muted">None.</td></tr><?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
 
-    <div class="col-lg-4"><div class="card p-3">
-        <h6>Screenings per month</h6>
-        <?php if ($monthRows): ?><canvas id="monthChart"></canvas>
-        <?php else: ?><p class="text-muted mb-0">No data.</p><?php endif; ?>
-    </div></div>
-
-    <div class="col-lg-4"><div class="card p-3">
-        <h6>Average total score per month</h6>
-        <?php if ($monthRows): ?><canvas id="scoreChart"></canvas>
-        <?php else: ?><p class="text-muted mb-0">No data.</p><?php endif; ?>
-    </div></div>
+    <div class="col-lg-6">
+        <div class="card p-3 h-100">
+            <h6>Children with no screening in the selected dates</h6>
+            <table class="table table-sm mb-0">
+                <thead><tr><th>Child</th><th>Parent</th><th class="no-print"></th></tr></thead>
+                <tbody>
+                <?php foreach ($notScreened as $row): ?>
+                    <tr>
+                        <td><?= e($row['Cname']) ?></td>
+                        <td><?= e($row['Pname']) ?></td>
+                        <td class="no-print text-end">
+                            <a class="btn btn-sm btn-outline-dark rounded-pill" href="account_view.php?type=child&id=<?= (int)$row['ChildID'] ?>">Profile</a>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                <?php if (!$notScreened): ?><tr><td colspan="3" class="text-muted">Every child has been screened.</td></tr><?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
 </div>
 
 <div class="row g-3 mb-4">
-    <!-- High risk children -->
-    <div class="col-lg-6"><div class="card p-3">
-        <h6>Children with High risk in their latest screening</h6>
-        <table class="table table-sm mb-0">
-            <thead><tr><th>Child</th><th>Parent</th><th>Date</th><th>Score</th><th></th></tr></thead>
-            <tbody>
-            <?php foreach ($highRiskChildren as $row): ?>
-                <tr>
-                    <td><?= e($row['Cname']) ?></td><td><?= e($row['Pname']) ?></td>
-                    <td><?= e($row['SscreeningDate']) ?></td><td><?= (int)$row['SRscore'] ?></td>
-                    <td><a class="btn btn-sm btn-outline-danger" href="notes.php?screening_id=<?= (int)$row['ScreeningID'] ?>">Write note</a></td>
-                </tr>
-            <?php endforeach; ?>
-            <?php if (!$highRiskChildren): ?><tr><td colspan="5" class="text-muted">None.</td></tr><?php endif; ?>
-            </tbody>
-        </table>
-    </div></div>
+    <div class="col-lg-4 d-flex flex-column gap-3">
+        <div class="card p-3">
+            <h6>Average total score per month</h6>
+            <?php if ($monthRows): ?><canvas id="scoreChart" height="170"></canvas>
+            <?php else: ?><p class="text-muted small mb-0">No data.</p><?php endif; ?>
+        </div>
+        <div class="card p-3">
+            <h6>Daily routine activities (all children)</h6>
+            <table class="table table-sm mb-0">
+                <thead><tr><th>Status</th><th>Total</th></tr></thead>
+                <tbody>
+                <?php foreach ($activityRows as$row): ?>
+                    <tr><td><?= e($row['status']) ?></td><td><?= (int)$row['total'] ?></td></tr>
+                <?php endforeach; ?>
+                <?php if (!$activityRows): ?><tr><td colspan="2" class="text-muted">No activity data.</td></tr><?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
 
-    <!-- Children not screened -->
-    <div class="col-lg-6"><div class="card p-3">
-        <h6>Children with no screening in the selected dates</h6>
-        <table class="table table-sm mb-0">
-            <thead><tr><th>Child</th><th>Parent</th></tr></thead>
-            <tbody>
-            <?php foreach ($notScreened as $row): ?>
-                <tr><td><?= e($row['Cname']) ?></td><td><?= e($row['Pname']) ?></td></tr>
-            <?php endforeach; ?>
-            <?php if (!$notScreened): ?><tr><td colspan="2" class="text-muted">Every child has been screened.</td></tr><?php endif; ?>
-            </tbody>
-        </table>
-    </div></div>
+    <div class="col-lg-8">
+        <div class="card p-3 h-100">
+            <h6>Yes / No answers for each M-CHAT-R question</h6>
+            <div class="table-responsive" style="max-height:380px; overflow:auto;">
+                <table class="table table-sm mb-0">
+                    <thead><tr><th>No.</th><th>Question</th><th>Yes</th><th>No</th></tr></thead>
+                    <tbody>
+                    <?php foreach ($questionStats as$row): ?>
+                        <tr>
+                            <td><?= (int)$row['num'] ?></td>
+                            <td><?= e($row['text']) ?></td>
+                            <td><?= (int)$row['yes_count'] ?></td>
+                            <td><?= (int)$row['no_count'] ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
 </div>
 
-<div class="row g-3 mb-4">
-    <!-- Activity statistics -->
-    <div class="col-lg-4"><div class="card p-3">
-        <h6>Daily routine activities (all children)</h6>
-        <table class="table table-sm mb-0">
-            <thead><tr><th>Status</th><th>Total</th></tr></thead>
-            <tbody>
-            <?php foreach ($activityRows as $row): ?>
-                <tr><td><?= e($row['status']) ?></td><td><?= (int)$row['total'] ?></td></tr>
-            <?php endforeach; ?>
-            <?php if (!$activityRows): ?><tr><td colspan="2" class="text-muted">No activity data.</td></tr><?php endif; ?>
-            </tbody>
-        </table>
-    </div></div>
+<!-- Interactive Screening Details Modal -->
+<div id="screeningModalBackdrop" class="detail-modal-backdrop no-print" onclick="if (event.target === this) closeScreeningModal();">
+    <div class="detail-modal-box" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="d-flex justify-content-between align-items-center px-4 py-3 border-bottom">
+            <div>
+                <h5 id="modalTitle" class="mb-0">Screening Details</h5>
+                <small id="modalSubtitle" class="text-muted"></small>
+            </div>
+            <button type="button" class="btn-close" aria-label="Close" onclick="closeScreeningModal()"></button>
+        </div>
 
-    <!-- Yes / No answers per question -->
-    <div class="col-lg-8"><div class="card p-3">
-        <h6>Yes / No answers for each question</h6>
-        <div class="table-responsive" style="max-height:320px; overflow:auto;">
-        <table class="table table-sm mb-0">
-            <thead><tr><th>No.</th><th>Question</th><th>Yes</th><th>No</th></tr></thead>
-            <tbody>
-            <?php foreach ($questionStats as $row): ?>
-                <tr><td><?= (int)$row['num'] ?></td><td><?= e($row['text']) ?></td>
-                    <td><?= (int)$row['yes_count'] ?></td><td><?= (int)$row['no_count'] ?></td></tr>
-            <?php endforeach; ?>
-            </tbody>
-        </table></div>
-    </div></div>
+        <div class="detail-modal-body" id="modalContent"></div>
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 px-4 py-3 border-top bg-light">
+            <div class="d-flex flex-wrap gap-2">
+                <a id="modalChildLink" href="#" class="btn btn-sm btn-outline-dark">Child Profile</a>
+                <a id="modalHistoryLink" href="#" class="btn btn-sm btn-outline-primary">Full History</a>
+                <a id="modalNoteLink" href="#" class="btn btn-sm btn-danger">Write Recommendation Note</a>
+            </div>
+            <button type="button" class="btn btn-sm btn-secondary" onclick="closeScreeningModal()">Close</button>
+        </div>
+    </div>
 </div>
 
-<!-- Chart.js draws the charts in the browser. PHP gives it the numbers with json_encode(). -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
-const riskData  = <?= json_encode(array_values($risk)) ?>;                        // [Low, Moderate, High]
-const months    = <?= json_encode(array_column($monthRows, 'ym')) ?>;
-const monthly   = <?= json_encode(array_map('intval', array_column($monthRows, 'total'))) ?>;
-const avgScores = <?= json_encode(array_map('floatval', array_column($monthRows, 'avg_score'))) ?>;
+const riskData   = <?= json_encode(array_values($risk)) ?>;
+const months     = <?= json_encode(array_column($monthRows, 'ym')) ?>;
+const monthly    = <?= json_encode(array_map('intval', array_column($monthRows, 'total'))) ?>;
+const avgScores  = <?= json_encode(array_map('floatval', array_column($monthRows, 'avg_score'))) ?>;
+const detailsMap = <?= json_encode($detailsMap, 15) ?>;
 
 if (document.getElementById('riskChart')) {
     new Chart(document.getElementById('riskChart'), {
         type: 'doughnut',
-        data: { labels: ['Low', 'Moderate', 'High'],
-                datasets: [{ data: riskData, backgroundColor: ['#198754', '#ffc107', '#dc3545'] }] }
+        data: {
+            labels: ['Low', 'Moderate', 'High'],
+            datasets: [{ data: riskData, backgroundColor: ['#198754', '#ffc107', '#dc3545'] }]
+        },
+        options: { plugins: { legend: { display: false } } }
     });
 }
 if (document.getElementById('monthChart')) {
     new Chart(document.getElementById('monthChart'), {
-        type: 'bar',
-        data: { labels: months, datasets: [{ label: 'Screenings', data: monthly, backgroundColor: '#f06f8f' }] },
+        type: 'line',
+        data: {
+            labels: months,
+            datasets: [{
+                label: 'Screenings',
+                data: monthly,
+                borderColor: '#0d6efd',
+                backgroundColor: 'rgba(13, 110, 253, 0.12)',
+                fill: true,
+                tension: 0.35
+            }]
+        },
         options: { scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
     });
 }
 if (document.getElementById('scoreChart')) {
     new Chart(document.getElementById('scoreChart'), {
         type: 'line',
-        data: { labels: months, datasets: [{ label: 'Average score', data: avgScores, borderColor: '#b83a5c', tension: 0.3 }] },
+        data: {
+            labels: months,
+            datasets: [{ label: 'Average score', data: avgScores, borderColor: '#b83a5c', tension: 0.3 }]
+        },
         options: { scales: { y: { beginAtZero: true, max: 20 } } }
     });
 }
-</script>
 
-<?php require 'includes/footer.php'; ?>
+function escapeHtml(val) {
+    return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function riskBadgeHtml(level) {
+    const cls = level === 'High' ? 'danger' : (level === 'Moderate' ? 'warning' : 'success');
+    return `<span class="badge text-bg-${cls}">${escapeHtml(level)}</span>`;
+}
+
+function openScreeningModal(screeningId) {
+    const d = detailsMap[screeningId];
+    if (!d) {
+        window.location.href = 'records.php';
+        return;
+    }
+
+    document.getElementById('modalTitle').textContent = `${d.childName} — Screening #${d.screeningId}`;
+    document.getElementById('modalSubtitle').textContent = `Screened on ${d.date} • Parent: ${d.parentName} (${d.parentEmail})`;
+
+    document.getElementById('modalChildLink').href   = `account_view.php?type=child&id=${encodeURIComponent(d.childId)}`;
+    document.getElementById('modalHistoryLink').href = `history.php?child_id=${encodeURIComponent(d.childId)}&screening_id=${encodeURIComponent(d.screeningId)}`;
+    document.getElementById('modalNoteLink').href    = `notes.php?screening_id=${encodeURIComponent(d.screeningId)}`;
+
+    const statusBadge = d.status === 'Completed'
+        ? '<span class="badge text-bg-success">Completed</span>'
+        : '<span class="badge text-bg-warning">Pending Review</span>';
+
+    let notesHtml = '<p class="text-muted small mb-0">No recommendation note has been sent for this screening yet.</p>';
+    if (d.notes && d.notes.length > 0) {
+        notesHtml = d.notes.map(n => `
+            <div class="border rounded p-2 mb-2 bg-light">
+                <div class="small">${escapeHtml(n.message).replace(/\n/g, '<br>')}</div>
+                <div class="text-muted mt-1" style="font-size:0.76rem;">Sent ${escapeHtml(n.sent)} &middot; Status: <strong>${escapeHtml(n.status)}</strong></div>
+            </div>
+        `).join('');
+    }
+
+    let answersHtml = '<tr><td colspan="3" class="text-muted">No answers recorded for this screening.</td></tr>';
+    if (d.answers && d.answers.length > 0) {
+        answersHtml = d.answers.map(a => `
+            <tr>
+                <td>${escapeHtml(a.num)}</td>
+                <td>${escapeHtml(a.text)}</td>
+                <td><span class="badge text-bg-${a.answer === 'Yes' ? 'primary' : 'secondary'}">${escapeHtml(a.answer)}</span></td>
+            </tr>
+        `).join('');
+    }
+
+    document.getElementById('modalContent').innerHTML = `
+        <div class="row g-3 mb-3">
+            <div class="col-md-6">
+                <div class="border rounded p-3 h-100">
+                    <h6 class="text-muted small text-uppercase mb-2">Child &amp; Parent</h6>
+                    <div class="small mb-1"><strong>Child:</strong> ${escapeHtml(d.childName)} (ID #${escapeHtml(d.childId)})</div>
+                    <div class="small mb-1"><strong>DOB / Age:</strong> ${escapeHtml(d.childDob)} (${escapeHtml(d.childAge)})</div>
+                    <div class="small mb-1"><strong>Gender:</strong> ${escapeHtml(d.childGender)} &middot; <strong>MyKid:</strong> ${escapeHtml(d.childMykad)}</div>
+                    <div class="small mb-0"><strong>Parent:</strong> ${escapeHtml(d.parentName)} (${escapeHtml(d.parentEmail)})</div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="border rounded p-3 h-100">
+                    <h6 class="text-muted small text-uppercase mb-2">Screening Result</h6>
+                    <div class="small mb-2"><strong>Score:</strong> ${escapeHtml(d.score)} / 20</div>
+                    <div class="small mb-2"><strong>Risk Level:</strong> ${riskBadgeHtml(d.riskLevel)}</div>
+                    <div class="small mb-2"><strong>Review Status:</strong> ${statusBadge}</div>
+                    <div class="small mb-0"><strong>Screening Date:</strong> ${escapeHtml(d.date)}</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <h6 class="small text-uppercase text-muted mb-2">NGO Recommendation Notes (${d.notes.length})</h6>
+            ${notesHtml}
+        </div>
+
+        <div>
+            <h6 class="small text-uppercase text-muted mb-2">M-CHAT-R Answers (${d.answers.length})</h6>
+            <div class="table-responsive border rounded" style="max-height:260px; overflow:auto;">
+                <table class="table table-sm mb-0">
+                    <thead class="table-light"><tr><th style="width:55px">No.</th><th>Question</th><th style="width:85px">Answer</th></tr></thead>
+                    <tbody>${answersHtml}</tbody>
+                </table>
+            </div>
+        </div>
+    `;
+
+    document.getElementById('screeningModalBackdrop').classList.add('open');
+    document.body.style.overflow = 'hidden';
+}
+
+function closeScreeningModal() {
+    document.getElementById('screeningModalBackdrop').classList.remove('open');
+    document.body.style.overflow = '';
+}
+
+document.addEventListener

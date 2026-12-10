@@ -1,29 +1,24 @@
+
+
 <?php
 /*
  * report_view.php  -  shows one generated report as a clean page.
- *
- * To get a PDF: press "Print / Save as PDF" and choose "Save as PDF" as the printer.
- * (With ?print=1 the print window opens by itself.)
- * The menu and buttons are hidden when printing (see assets/ngo.css).
  */
-require 'includes/auth.php';
-require 'includes/db.php';
-require 'includes/functions.php';
-require 'includes/report_data.php';
+require_once 'includes/auth.php';
+require_once 'includes/repo.php';
+require_once 'includes/report_data.php';
 
 $pageTitle  = 'Report';
 $activePage = 'reports';
 
-// (q) the details of one report, using its ID. Only the administrator who made it can open it.
-$report = dbRow($pdo, 'SELECT * FROM Report WHERE ReportID = :id AND RAusername = :admin',
-                [':id' => (int)($_GET['id'] ?? 0), ':admin' => $adminUsername]);
+$report = repoReport((int)($_GET['id'] ?? 0), $adminUsername);
 if (!$report) {
     setFlash('danger', 'Report not found.');
     header('Location: report.php');
     exit;
 }
 
-$data = getReportData($pdo, $report);   // the numbers for this report
+$data = getReportData($report);
 require 'includes/header.php';
 ?>
 

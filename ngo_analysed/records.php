@@ -1,26 +1,20 @@
 <?php
 /*
  * records.php  -  Process 6.2  Filter Screening Records
- *
- * The administrator chooses a start date, an end date and (optionally) a risk level.
- * The page lists every screening record that matches.      (Queries c)
- * Administrators can only VIEW these records (Business Rule 8).
  */
-require 'includes/auth.php';
-require 'includes/db.php';
-require 'includes/functions.php';
+require_once 'includes/auth.php';
+require_once 'includes/repo.php';
 
 $pageTitle  = 'Screening Records';
 $activePage = 'records';
 
-// ---- Read the filter --------------------------------------------------------
 $defaultStart = date('Y-m-d', strtotime('-12 months'));
 $defaultEnd   = date('Y-m-d');
 $start = $_GET['start'] ?? $defaultStart;
 $end   = $_GET['end']   ?? $defaultEnd;
-$risk  = $_GET['risk']  ?? '';                       // '' means "all risk levels"
+$risk  = $_GET['risk']  ?? '';
 
-if (!isValidDate($start) || !isValidDate($end) || $start > $end) {       // Rule 11
+if (!isValidDate($start) || !isValidDate($end) || $start > $end) {
     setFlash('warning', 'Invalid date range: the start date must not be later than the end date. Showing the last 12 months.');
     $start = $defaultStart;
     $end   = $defaultEnd;
@@ -29,23 +23,7 @@ if (!in_array($risk, ['', 'Low', 'Moderate', 'High'], true)) {
     $risk = '';
 }
 
-// ---- Build the SQL ----------------------------------------------------------
-$sql = 'SELECT s.ScreeningID, s.SscreeningDate, c.ChildID, c.Cname, p.Pname, p.Pemail,
-               r.SRscore, r.SRriskLevel
-          FROM Screening s
-          JOIN Child c            ON c.ChildID = s.SChildID
-          JOIN Parent p           ON p.Pemail  = c.CPemail
-          JOIN Screening_Result r ON r.SRScreeningID = s.ScreeningID
-         WHERE s.SscreeningDate BETWEEN :start AND :end';
-$params = [':start' => $start, ':end' => $end];
-
-if ($risk !== '') {                                  // add the risk condition only when chosen
-    $sql .= ' AND r.SRriskLevel = :risk';
-    $params[':risk'] = $risk;
-}
-$sql .= ' ORDER BY s.SscreeningDate DESC, s.ScreeningID DESC';
-
-$records = dbRows($pdo, $sql, $params);
+$records = repoScreeningRecords($start, $end, $risk);
 
 require 'includes/header.php';
 ?>

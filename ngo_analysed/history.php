@@ -1,17 +1,9 @@
 <?php
 /*
  * history.php  -  Process 6.3  Review Screening History
- *
- * Step 1: choose a child                      -> history.php?child_id=1
- * Step 2: the screenings of that child appear  (Query d)
- * Step 3: click one screening to see every answer (Query e)
- *                                             -> history.php?child_id=1&screening_id=6
- *
- * Business Rule 14: the answers of an individual child are shown ONLY on this page.
  */
-require 'includes/auth.php';
-require 'includes/db.php';
-require 'includes/functions.php';
+require_once 'includes/auth.php';
+require_once 'includes/repo.php';
 
 $pageTitle  = 'Screening History';
 $activePage = 'history';
@@ -19,51 +11,25 @@ $activePage = 'history';
 $childId     = (int)($_GET['child_id'] ?? 0);
 $screeningId = (int)($_GET['screening_id'] ?? 0);
 
-// All children for the drop-down list
-$children = dbRows($pdo,
-    'SELECT c.ChildID, c.Cname, p.Pname
-       FROM Child c JOIN Parent p ON p.Pemail = c.CPemail
-      ORDER BY c.Cname');
-
+$children = repoChildrenForSelect();
 $child = $screenings = $screening = $answers = null;
 
 if ($childId > 0) {
-    // The chosen child
-    $child = dbRow($pdo,
-        'SELECT c.*, p.Pname, p.Pemail FROM Child c JOIN Parent p ON p.Pemail = c.CPemail WHERE c.ChildID = :id',
-        [':id' => $childId]);
+    $child = repoChild($childId);
 }
 if ($child) {
-    // (d) screening history of the child, newest first
-    $screenings = dbRows($pdo,
-        'SELECT s.ScreeningID, s.SscreeningDate, r.SRscore, r.SRriskLevel
-           FROM Screening s
-           JOIN Screening_Result r ON r.SRScreeningID = s.ScreeningID
-          WHERE s.SChildID = :id
-          ORDER BY s.SscreeningDate DESC', [':id' => $childId]);
+    $screenings = repoScreeningsOfChild($childId);
 }
 if ($child && $screeningId > 0) {
-    // The chosen screening (it must belong to the chosen child)
-    $screening = dbRow($pdo,
-        'SELECT s.ScreeningID, s.SscreeningDate, r.SRscore, r.SRriskLevel
-           FROM Screening s JOIN Screening_Result r ON r.SRScreeningID = s.ScreeningID
-          WHERE s.ScreeningID = :sid AND s.SChildID = :cid',
-        [':sid' => $screeningId, ':cid' => $childId]);
+    $screening = repoScreeningOfChild($screeningId, $childId);
 }
 if ($screening) {
-    // (e) every answer of that screening with the question number and text
-    $answers = dbRows($pdo,
-        'SELECT q.SQquestionNumber AS num, q.SQquestionText AS text, a.SAanswerValue AS answer
-           FROM Screening_Answer a
-           JOIN Screening_Question q ON q.QuestionID = a.SAQuestionID
-          WHERE a.SAScreeningID = :sid
-          ORDER BY q.SQquestionNumber', [':sid' => $screeningId]);
+    $answers = repoAnswers($screeningId);
 }
 
 require 'includes/header.php';
 ?>
 
-<!-- Step 1: choose a child -->
 <form method="get" class="row g-2 align-items-end mb-4">
     <div class="col-auto">
         <label class="form-label mb-0">Child</label>
@@ -80,7 +46,6 @@ require 'includes/header.php';
 </form>
 
 <?php if ($child): ?>
-    <!-- Step 2: list of screenings -->
     <div class="card p-3 mb-4">
         <h5><?= e($child['Cname']) ?> <small class="text-muted">| Parent: <?= e($child['Pname']) ?> (<?= e($child['Pemail']) ?>)</small></h5>
         <table class="table align-middle mb-0">
@@ -105,7 +70,6 @@ require 'includes/header.php';
 <?php endif; ?>
 
 <?php if ($screening && $answers !== null): ?>
-    <!-- Step 3: the answers -->
     <div class="card p-3">
         <div class="d-flex justify-content-between align-items-center">
             <h5 class="mb-0">Answers of screening #<?= (int)$screening['ScreeningID'] ?> (<?= e($screening['SscreeningDate']) ?>)
