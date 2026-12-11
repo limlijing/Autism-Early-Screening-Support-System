@@ -40,10 +40,26 @@ $parent = getParent();
 
             <a class="<?= $active === "home" ? "active" : "" ?>" href="home.php">🏠 Home</a>
             <a class="<?= $active === "routine" ? "active" : "" ?>" href="routine.php">📅 Daily Routine</a>
-            <!-- Report page is not finished yet -->
-            <a href="#">📊 Report</a>
+            
+            
+            
+            <!-- Report page---> 
+             <?php
+            $reportParams = [
+                'parent'   => $parent['email'] ?? $parent['Pemail'] ?? 'lee@example.com',
+                'home_url' => '../../routine/parent/home.php',
+            ];
+            $activeChildId = (int)($child['ChildID'] ?? $child['id'] ?? $_SESSION['child_id'] ?? $_SESSION['selected_child_id'] ?? 0);
+            if ($activeChildId > 0) {
+                $reportParams['child_id'] = $activeChildId;
+            }
+        ?>
+        <a class="<?= ($active ?? '') === 'report' ? 'active' : '' ?>" href="../../ngo_analysed/parent_side/screening_report.php?<?= h(http_build_query($reportParams)) ?>">📊 Report</a>
+            
             <a class="<?= $active === "children" ? "active" : "" ?>" href="children.php">👧 My Children</a>
             <a class="<?= $active === "profile" ? "active" : "" ?>" href="profile.php">👤 Profile</a>
+           
+           
             <!-- Notifications page is not finished yet -->
             <a href="#">🔔 Notifications</a>
 
