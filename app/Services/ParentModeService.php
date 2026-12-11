@@ -271,6 +271,9 @@ class ParentModeService
         if ($request->request_type === 'Give Up') {
             return $name . ' feels tired and wants a break. ' . $activity . ' was skipped.';
         }
+        if ($request->request_type === 'Reward') {
+            return $name . ' redeemed a reward: ' . $request->request_value . '. Please give it to your child.';
+        }
 
         return $name . ' needs help with ' . strtolower($activity) . '.';
     }
@@ -280,6 +283,7 @@ class ParentModeService
         return match ($type) {
             'Change Activity' => '🍀',
             'Give Up' => '😴',
+            'Reward' => '🎁',
             default => '🆘',
         };
     }
@@ -289,6 +293,7 @@ class ParentModeService
         return match ($type) {
             'Change Activity' => 'purple',
             'Give Up' => 'yellow',
+            'Reward' => 'green',
             default => 'red',
         };
     }
@@ -303,10 +308,12 @@ class ParentModeService
         }
 
         DB::transaction(function () use ($parent, $request, $decision) {
+            $isReward = $request->request_type === 'Reward';
+
             $status = match ($decision) {
                 'approve' => 'Approved',
                 'dismiss' => 'Dismissed',
-                default => 'Seen',
+                default => $isReward ? 'Given' : 'Seen',
             };
 
             DB::table('change_requests')->where('request_id', $request->request_id)->update([
@@ -314,6 +321,13 @@ class ParentModeService
                 'responded_by_user_id' => $parent->user_id,
                 'updated_at' => now(),
             ]);
+
+            // The parent gave the reward: it becomes a task of today
+            if ($isReward && $decision === 'seen') {
+                $this->giveRewardTask($parent, $request);
+
+                return;
+            }
 
             if ($decision !== 'approve' || !$request->activity_id) {
                 return;
@@ -349,5 +363,51 @@ class ParentModeService
                 'updated_at' => now(),
             ]);
         });
+    }
+
+    // The reward becomes a task at the end of today's list, so the child can enjoy it.
+    // It does not give another star (a "Star" row with 0 stars is saved for it).
+    private function giveRewardTask(User $parent, object $request): void
+    {
+        $child = Child::where('child_id', $request->child_id)->first();
+
+        if (!$child) {
+            return;
+        }
+
+        $icon = '🎁';
+        foreach (ChildModeService::REWARDS as $reward) {
+            if ($reward[0] === $request->request_value) {
+                $icon = $reward[1];
+            }
+        }
+
+        $today = today()->toDateString();
+        $routineId = $this->routineFor($child, $today, $parent->user_id);
+        $order = (int) DB::table('activities')->where('routine_id', $routineId)->max('sort_order') + 1;
+
+        $activityId = DB::table('activities')->insertGetId([
+            'routine_id' => $routineId,
+            'child_id' => $child->child_id,
+            'activity_name' => (string) $request->request_value,
+            'start_time' => now()->format('H:i'),
+            'duration' => 15,
+            'icon' => $icon,
+            'instructions' => 'This is your reward. Enjoy it!',
+            'sort_order' => $order,
+            'status' => 'Not Started',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('rewards')->insert([
+            'child_id' => $child->child_id,
+            'activity_id' => $activityId,
+            'reward_type' => 'Star',
+            'stars_awarded' => 0,
+            'date_earned' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
     }
 }

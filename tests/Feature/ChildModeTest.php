@@ -92,6 +92,9 @@ class ChildModeTest extends TestCase
     public function test_task_pages_go_home_when_there_is_nothing_to_do(): void
     {
         $this->actingAs($this->user);
+        // the first visit adds the 5 default tasks, so the parent deletes them
+        $this->get(route('parent.child-mode'));
+        DB::table('activities')->delete();
         $this->get(route('parent.child-mode'))->assertOk()->assertSee('No activities yet');
         $this->get(route('child.task'))->assertRedirect(route('parent.child-mode'));
         $this->get(route('child.break'))->assertRedirect(route('parent.child-mode'));
@@ -253,6 +256,8 @@ class ChildModeTest extends TestCase
     public function test_a_given_reward_becomes_a_task_without_a_star(): void
     {
         $this->actingAs($this->user);
+        $this->get(route('parent.child-mode'));
+        DB::table('activities')->delete();
         $this->giveStars(3);
         $this->post(route('child.rewards.redeem'), ['item' => 'story']);
 
@@ -275,7 +280,7 @@ class ChildModeTest extends TestCase
 
     public function test_child_mode_only_changes_the_active_child_of_this_parent(): void
     {
-        $this->addActivity('Brush teeth');
+        $this->addActivity('Piano practice');
 
         $other = User::factory()->create(['email' => 'other@example.com']);
         ParentProfile::create(['user_id' => $other->user_id, 'welcome_completed' => true]);
@@ -284,8 +289,19 @@ class ChildModeTest extends TestCase
         ]);
 
         // the other parent sees no activities and cannot start ours
-        $this->actingAs($other)->get(route('parent.child-mode'))->assertSee('Hallo Sara')->assertDontSee('Brush teeth');
+        $this->actingAs($other)->get(route('parent.child-mode'))->assertSee('Hallo Sara')->assertDontSee('Piano practice');
         $this->post(route('child.start'));
-        $this->assertSame('Not Started', DB::table('activities')->where('activity_name', 'Brush teeth')->value('status'));
+        $this->assertSame('Not Started', DB::table('activities')->where('activity_name', 'Piano practice')->value('status'));
+    }
+
+    public function test_a_new_day_starts_with_5_default_tasks(): void
+    {
+        $this->actingAs($this->user);
+        $this->get(route('parent.child-mode'))->assertOk()->assertSee('Hallo Aiman')->assertSee('Parent: ' . $this->user->name)->assertSee('Wake up');
+        $this->assertSame(5, DB::table('activities')->count());
+
+        // opening it again does not add them twice
+        $this->get(route('parent.child-mode'));
+        $this->assertSame(5, DB::table('activities')->count());
     }
 }

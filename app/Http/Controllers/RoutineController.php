@@ -6,6 +6,7 @@ use App\Services\ParentModeService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
@@ -170,12 +171,15 @@ class RoutineController extends Controller
         $decision = (string) $request->input('decision');
 
         if (in_array($decision, ['approve', 'dismiss', 'seen'], true)) {
-            $this->mode->reviewRequest($request->user(), (int) $request->input('id'), $decision);
+            $requestId = (int) $request->input('id');
+            $isReward = DB::table('change_requests')->where('request_id', $requestId)->where('request_type', 'Reward')->exists();
+
+            $this->mode->reviewRequest($request->user(), $requestId, $decision);
 
             session()->flash('message', match ($decision) {
                 'approve' => 'Request approved. The routine was updated.',
                 'dismiss' => 'Request dismissed. The routine was not changed.',
-                default => 'Marked as seen.',
+                default => $isReward ? 'The reward was added to the tasks of your child.' : 'Marked as seen.',
             });
         }
 

@@ -127,11 +127,6 @@ class ParentController extends Controller
         return view('parent.mode', ['child' => $this->firstChild($request)]);
     }
 
-    public function childMode(Request $request)
-    {
-        return view('parent.child-mode', ['child' => $this->firstChild($request)]);
-    }
-
     // The active child chosen in My Children (or the first child).
     private function firstChild(Request $request): ?Child
     {

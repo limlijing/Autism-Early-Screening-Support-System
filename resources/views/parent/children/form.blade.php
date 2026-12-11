@@ -1,6 +1,7 @@
 {{-- Was routine/parent/child_form.php --}}
 @php($title = $child ? 'Edit Child' : 'Add Child')
 @php($name = old('name', $child?->child_name ?? ''))
+@php($mykad = old('mykad_number', $child?->mykad_number ?? ''))
 @php($dob = old('dob', $child?->date_of_birth?->format('Y-m-d') ?? ''))
 @php($gender = old('gender', $child?->gender ?? 'Female'))
 @php($diagnosis = old('diagnosis', $child?->diagnosis_level ?? ''))
@@ -43,6 +44,10 @@
 
         <label class="form-group">Name
             <input type="text" name="name" maxlength="100" value="{{ $name }}">
+        </label>
+
+        <label class="form-group">MyKad / MyKid number (12 digits, optional)
+            <input type="text" name="mykad_number" inputmode="numeric" maxlength="14" placeholder="e.g. 210101011234" value="{{ $mykad }}">
         </label>
 
         <div class="form-row">

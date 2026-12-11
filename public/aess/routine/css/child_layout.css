@@ -235,3 +235,9 @@
         grid-template-columns: 1fr;
     }
 }
+
+.parent-name {
+    font-size: 14px;
+    font-weight: bold;
+    color: #444444;
+}

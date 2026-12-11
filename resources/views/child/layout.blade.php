@@ -24,6 +24,7 @@
 
         <div class="child-header-right">
             {{-- the parent goes back to the page where the mode is chosen --}}
+            <span class="parent-name">Parent: {{ auth()->user()->name }}</span>
             <a class="mode-chip" href="{{ route('parent.mode') }}">Child mode</a>
             <a class="child-avatar" href="{{ route('parent.child-mode') }}">@include('parent.partials.child-avatar', ['child' => $child])</a>
         </div>

@@ -15,14 +15,25 @@ use Illuminate\Validation\Rule;
  */
 class ChildModeController extends Controller
 {
-    public function __construct(private ParentModeService $parentMode, private ChildModeService $mode)
+    private $parentMode;
+    private $mode;
+
+    public function __construct(ParentModeService $parentMode, ChildModeService $mode)
     {
+        $this->parentMode = $parentMode;
+        $this->mode = $mode;
     }
 
     // Every Child Mode page needs a child. Returns null if the parent has none yet.
     private function child(Request $request): ?Child
     {
-        return $this->parentMode->activeChild($request->user());
+        $child = $this->parentMode->activeChild($request->user());
+
+        if ($child) {
+            $this->mode->addDefaultTasks($child, $request->user()->user_id);
+        }
+
+        return $child;
     }
 
     private function needChild(): RedirectResponse
@@ -36,17 +47,24 @@ class ChildModeController extends Controller
     // ------------------------------------------------------------------ Home
     public function home(Request $request)
     {
-        if (!$child = $this->child($request)) {
+        $child = $this->child($request);
+
+        if (!$child) {
             return $this->needChild();
         }
 
         $now = $this->mode->currentActivity($child);
         $today = today()->toDateString();
 
+        $next = null;
+        if ($now) {
+            $next = $this->mode->nextActivity($child, $now);
+        }
+
         return view('child.home', [
             'child' => $child,
             'now' => $now,
-            'next' => $now ? $this->mode->nextActivity($child, $now) : null,
+            'next' => $next,
             'count' => $this->parentMode->countActivities($child, $today, $today),
         ]);
     }
@@ -54,7 +72,9 @@ class ChildModeController extends Controller
     // The child taps the NOW card to start the activity
     public function start(Request $request): RedirectResponse
     {
-        if (!$child = $this->child($request)) {
+        $child = $this->child($request);
+
+        if (!$child) {
             return $this->needChild();
         }
 
@@ -70,7 +90,9 @@ class ChildModeController extends Controller
     // ------------------------------------------------------- Task with timer
     public function task(Request $request)
     {
-        if (!$child = $this->child($request)) {
+        $child = $this->child($request);
+
+        if (!$child) {
             return $this->needChild();
         }
 
@@ -92,7 +114,9 @@ class ChildModeController extends Controller
     // "I am done"
     public function finish(Request $request): RedirectResponse
     {
-        if (!$child = $this->child($request)) {
+        $child = $this->child($request);
+
+        if (!$child) {
             return $this->needChild();
         }
 
@@ -107,7 +131,9 @@ class ChildModeController extends Controller
 
     public function done(Request $request)
     {
-        if (!$child = $this->child($request)) {
+        $child = $this->child($request);
+
+        if (!$child) {
             return $this->needChild();
         }
 
@@ -117,7 +143,9 @@ class ChildModeController extends Controller
     // ----------------------------------------------------------------- Break
     public function breakPage(Request $request)
     {
-        if (!$child = $this->child($request)) {
+        $child = $this->child($request);
+
+        if (!$child) {
             return $this->needChild();
         }
 
@@ -131,7 +159,9 @@ class ChildModeController extends Controller
     // Give up: the activity is skipped and the parent is told
     public function giveUp(Request $request): RedirectResponse
     {
-        if (!$child = $this->child($request)) {
+        $child = $this->child($request);
+
+        if (!$child) {
             return $this->needChild();
         }
 
@@ -150,7 +180,9 @@ class ChildModeController extends Controller
     // -------------------------------------------------------- Change Activity
     public function changePage(Request $request)
     {
-        if (!$child = $this->child($request)) {
+        $child = $this->child($request);
+
+        if (!$child) {
             return $this->needChild();
         }
 
@@ -167,7 +199,9 @@ class ChildModeController extends Controller
     // The child picks another activity. The parent will answer.
     public function storeChange(Request $request): RedirectResponse
     {
-        if (!$child = $this->child($request)) {
+        $child = $this->child($request);
+
+        if (!$child) {
             return $this->needChild();
         }
 
@@ -189,21 +223,25 @@ class ChildModeController extends Controller
     // ------------------------------------------------------------ Urgent help
     public function help(Request $request)
     {
-        if (!$child = $this->child($request)) {
+        $child = $this->child($request);
+
+        if (!$child) {
             return $this->needChild();
         }
 
         return view('child.help', [
             'child' => $child,
             'now' => $this->mode->currentActivity($child),
-            'helpSent' => $request->boolean('sent'),
+            'helpSent' => $request->has('sent'),
         ]);
     }
 
     // The HELP button tells the parent
     public function sendHelp(Request $request): RedirectResponse
     {
-        if (!$child = $this->child($request)) {
+        $child = $this->child($request);
+
+        if (!$child) {
             return $this->needChild();
         }
 
@@ -219,7 +257,9 @@ class ChildModeController extends Controller
     // -------------------------------------------------------------- My Tasks
     public function tasks(Request $request)
     {
-        if (!$child = $this->child($request)) {
+        $child = $this->child($request);
+
+        if (!$child) {
             return $this->needChild();
         }
 
@@ -236,7 +276,9 @@ class ChildModeController extends Controller
     // --------------------------------------------------------------- Rewards
     public function rewards(Request $request)
     {
-        if (!$child = $this->child($request)) {
+        $child = $this->child($request);
+
+        if (!$child) {
             return $this->needChild();
         }
 
@@ -250,15 +292,19 @@ class ChildModeController extends Controller
     // The child spends stars on a reward
     public function redeem(Request $request): RedirectResponse
     {
-        if (!$child = $this->child($request)) {
+        $child = $this->child($request);
+
+        if (!$child) {
             return $this->needChild();
         }
 
         $data = $request->validate(['item' => ['required', 'string']]);
 
-        $notice = $this->mode->redeem($child, $data['item'])
-            ? 'Reward redeemed. Your parent will give it to you!'
-            : 'You need more stars for that one.';
+        if ($this->mode->redeem($child, $data['item'])) {
+            $notice = 'Reward redeemed. Your parent will give it to you!';
+        } else {
+            $notice = 'You need more stars for that one.';
+        }
 
         return redirect()->route('child.rewards')->with('notice', $notice);
     }

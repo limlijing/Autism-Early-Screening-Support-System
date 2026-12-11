@@ -70,7 +70,22 @@ Route::middleware(['auth', 'role:parent'])->prefix('parent')->group(function () 
     Route::post('/profile', [ParentController::class, 'updateProfile'])->name('parent.profile.update');
     Route::get('/mode', [ParentController::class, 'chooseMode'])->name('parent.mode');
 
-   Route::get('/child-mode', [ParentController::class, 'childMode'])->name('parent.child-mode');
+    Route::get('/child-mode', [ChildModeController::class, 'home'])->name('parent.child-mode');
+    Route::prefix('child-mode')->name('child.')->group(function () {
+        Route::post('/start', [ChildModeController::class, 'start'])->name('start');
+        Route::get('/task', [ChildModeController::class, 'task'])->name('task');
+        Route::post('/task/done', [ChildModeController::class, 'finish'])->name('finish');
+        Route::get('/done', [ChildModeController::class, 'done'])->name('done');
+        Route::get('/break', [ChildModeController::class, 'breakPage'])->name('break');
+        Route::post('/break/giveup', [ChildModeController::class, 'giveUp'])->name('giveup');
+        Route::get('/change', [ChildModeController::class, 'changePage'])->name('change');
+        Route::post('/change', [ChildModeController::class, 'storeChange'])->name('change.store');
+        Route::get('/help', [ChildModeController::class, 'help'])->name('help');
+        Route::post('/help', [ChildModeController::class, 'sendHelp'])->name('help.send');
+        Route::get('/tasks', [ChildModeController::class, 'tasks'])->name('tasks');
+        Route::get('/rewards', [ChildModeController::class, 'rewards'])->name('rewards');
+        Route::post('/rewards', [ChildModeController::class, 'redeem'])->name('rewards.redeem');
+    });
 
     // Daily Routine (was routine/parent/routine.php, daily.php, customise.php, add_activity.php, requests.php, progress.php)
     Route::get('/routine', [RoutineController::class, 'index'])->name('parent.routine');
@@ -91,22 +106,7 @@ Route::middleware(['auth', 'role:parent'])->prefix('parent')->group(function () 
     Route::get('/children/{child}/edit', [ChildrenController::class, 'edit'])->whereNumber('child')->name('parent.children.edit');
     Route::post('/children/{child}/edit', [ChildrenController::class, 'update'])->whereNumber('child')->name('parent.children.update');
 });
-    Route::get('/child-mode', [ChildModeController::class, 'home'])->name('parent.child-mode');
-    Route::prefix('child-mode')->name('child.')->group(function () {
-        Route::post('/start', [ChildModeController::class, 'start'])->name('start');
-        Route::get('/task', [ChildModeController::class, 'task'])->name('task');
-        Route::post('/task/done', [ChildModeController::class, 'finish'])->name('finish');
-        Route::get('/done', [ChildModeController::class, 'done'])->name('done');
-        Route::get('/break', [ChildModeController::class, 'breakPage'])->name('break');
-        Route::post('/break/giveup', [ChildModeController::class, 'giveUp'])->name('giveup');
-        Route::get('/change', [ChildModeController::class, 'changePage'])->name('change');
-        Route::post('/change', [ChildModeController::class, 'storeChange'])->name('change.store');
-        Route::get('/help', [ChildModeController::class, 'help'])->name('help');
-        Route::post('/help', [ChildModeController::class, 'sendHelp'])->name('help.send');
-        Route::get('/tasks', [ChildModeController::class, 'tasks'])->name('tasks');
-        Route::get('/rewards', [ChildModeController::class, 'rewards'])->name('rewards');
-        Route::post('/rewards', [ChildModeController::class, 'redeem'])->name('rewards.redeem');
-    });
+
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     // TODO: replace with the NGO module (currently ngo_analysed/) once it is migrated.
     Route::view('/dashboard', 'placeholder', ['title' => 'NGO Administrator Dashboard'])->name('admin.dashboard');

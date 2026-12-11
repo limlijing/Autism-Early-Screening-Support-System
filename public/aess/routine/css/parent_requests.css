@@ -25,6 +25,10 @@
     background: #fde0e0;
 }
 
+.request-card.green {
+    background: #dff4e8;
+}
+
 .request-icon {
     font-size: 30px;
 }

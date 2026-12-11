@@ -21,8 +21,41 @@ class ChildModeService
         'sticker' => ['New Toy or Sticker', '🧸', 10],
     ];
 
-    public function __construct(private ParentModeService $parentMode)
+    // The 5 tasks every child gets on a new day. The parent can change them in Daily Routine.
+    public const DEFAULT_TASKS = [
+        ['name' => 'Wake up', 'time' => '06:30', 'duration' => 5, 'icon' => '⏰'],
+        ['name' => 'Brush teeth', 'time' => '07:00', 'duration' => 3, 'icon' => '🪥'],
+        ['name' => 'Breakfast', 'time' => '07:15', 'duration' => 15, 'icon' => '🥣'],
+        ['name' => 'Get ready for school', 'time' => '07:45', 'duration' => 10, 'icon' => '🎒'],
+        ['name' => 'Lunch', 'time' => '12:00', 'duration' => 30, 'icon' => '🍱'],
+    ];
+
+    private $parentMode;
+
+    public function __construct(ParentModeService $parentMode)
     {
+        $this->parentMode = $parentMode;
+    }
+
+    // Only when the child has no routine yet today. If the parent later deletes the tasks,
+    // the routine row stays, so the 5 tasks do not come back.
+    public function addDefaultTasks(Child $child, int $parentId): void
+    {
+        $today = today()->toDateString();
+
+        $hasRoutine = DB::table('routines')
+            ->where('child_id', $child->child_id)
+            ->where('routine_date', $today)
+            ->exists();
+
+        if ($hasRoutine) {
+            return;
+        }
+
+        foreach (self::DEFAULT_TASKS as $task) {
+            $task['instructions'] = '';
+            $this->parentMode->addActivity($child, $parentId, $task, $today);
+        }
     }
 
     // ------------------------------------------------------------ activities
@@ -91,29 +124,27 @@ class ChildModeService
     // Completing an activity gives the child one star (only one time).
     public function setStatus(Child $child, object $activity, string $status): void
     {
-        DB::transaction(function () use ($child, $activity, $status) {
-            $changes = ['status' => $status, 'updated_at' => now()];
+        $changes = ['status' => $status, 'updated_at' => now()];
 
-            if ($status === 'In Progress') {
-                $changes['started_at'] = now();
-            }
-            if ($status === 'Completed') {
-                $changes['completed_at'] = now();
-            }
+        if ($status === 'In Progress') {
+            $changes['started_at'] = now();
+        }
+        if ($status === 'Completed') {
+            $changes['completed_at'] = now();
+        }
 
-            DB::table('activities')->where('activity_id', $activity->activity_id)->update($changes);
+        DB::table('activities')->where('activity_id', $activity->activity_id)->update($changes);
 
-            DB::table('activity_progress')->insert([
-                'activity_id' => $activity->activity_id,
-                'child_id' => $child->child_id,
-                'activity_status' => $status,
-                'updated_at' => now(),
-            ]);
+        DB::table('activity_progress')->insert([
+            'activity_id' => $activity->activity_id,
+            'child_id' => $child->child_id,
+            'activity_status' => $status,
+            'updated_at' => now(),
+        ]);
 
-            if ($status === 'Completed') {
-                $this->giveStar($child, $activity->activity_id);
-            }
-        });
+        if ($status === 'Completed') {
+            $this->giveStar($child, $activity->activity_id);
+        }
     }
 
     private function giveStar(Child $child, int $activityId): void
@@ -146,13 +177,28 @@ class ChildModeService
     // $type is "Change Activity", "Give Up", "Help" or "Reward"
     public function sendRequest(Child $child, ?object $activity, string $type, string $value = ''): void
     {
+        $activityId = null;
+        if ($activity) {
+            $activityId = $activity->activity_id;
+        }
+
+        $requestValue = null;
+        if ($value !== '') {
+            $requestValue = $value;
+        }
+
+        // only "Change Activity" needs a decision from the parent
+        $status = 'New';
+        if ($type === 'Change Activity') {
+            $status = 'Pending';
+        }
+
         DB::table('change_requests')->insert([
             'child_id' => $child->child_id,
-            'activity_id' => $activity?->activity_id,
+            'activity_id' => $activityId,
             'request_type' => $type,
-            'request_value' => $value !== '' ? $value : null,
-            // only "Change Activity" needs a decision from the parent
-            'request_status' => $type === 'Change Activity' ? 'Pending' : 'New',
+            'request_value' => $requestValue,
+            'request_status' => $status,
             'request_date' => now(),
             'created_at' => now(),
             'updated_at' => now(),
@@ -164,38 +210,38 @@ class ChildModeService
     // The child spends stars on a reward. Returns false if there are not enough stars.
     public function redeem(Child $child, string $key): bool
     {
-        $reward = self::REWARDS[$key] ?? null;
-
-        if ($reward === null) {
+        if (!isset(self::REWARDS[$key])) {
             return false;
         }
 
-        return DB::transaction(function () use ($child, $key, $reward) {
-            // take the stars only if the child has enough (one query, so a double tap cannot spend them twice)
-            $taken = Child::where('child_id', $child->child_id)
-                ->where('stars', '>=', $reward[2])
-                ->decrement('stars', $reward[2]);
+        $reward = self::REWARDS[$key];
+        $name = $reward[0];
+        $cost = $reward[2];
 
-            if ($taken === 0) {
-                return false;
-            }
+        // take the stars only if the child has enough (one query, so a double tap cannot spend them twice)
+        $taken = Child::where('child_id', $child->child_id)
+            ->where('stars', '>=', $cost)
+            ->decrement('stars', $cost);
 
-            DB::table('rewards')->insert([
-                'child_id' => $child->child_id,
-                'reward_type' => $reward[0],
-                'reward_key' => $key,
-                'stars_awarded' => $reward[2], // the stars that were spent
-                'date_earned' => now(),
-                'redeemed_at' => now(),
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
+        if ($taken === 0) {
+            return false;
+        }
 
-            // The parent has to give the reward in real life, so it goes to the requests page.
-            $this->sendRequest($child, null, 'Reward', $reward[0]);
+        DB::table('rewards')->insert([
+            'child_id' => $child->child_id,
+            'reward_type' => $name,
+            'reward_key' => $key,
+            'stars_awarded' => $cost, // the stars that were spent
+            'date_earned' => now(),
+            'redeemed_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
-            return true;
-        });
+        // The parent has to give the reward in real life, so it goes to the requests page.
+        $this->sendRequest($child, null, 'Reward', $name);
+
+        return true;
     }
 
     // The rewards this child redeemed (newest first)

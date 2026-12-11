@@ -31,6 +31,8 @@
                         @if ($request->request_type === 'Change Activity')
                             <button class="button" name="decision" value="approve">Approve</button>
                             <button class="button button-light" name="decision" value="dismiss">Not Now</button>
+                        @elseif ($request->request_type === 'Reward')
+                            <button class="button" name="decision" value="seen">Give reward</button>
                         @else
                             <button class="button" name="decision" value="seen">Got it</button>
                         @endif
