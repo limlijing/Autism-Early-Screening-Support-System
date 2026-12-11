@@ -22,9 +22,6 @@
                 @endif
             </h3>
             <small>{{ \App\Services\ParentModeService::childInfo($child) }} · {{ $child->gender }}</small>
-            @if ($child->mykad_number)
-                <br><small>MyKad ••••••••{{ substr($child->mykad_number, -4) }}</small>
-            @endif
         </div>
 
         <div class="card-buttons">

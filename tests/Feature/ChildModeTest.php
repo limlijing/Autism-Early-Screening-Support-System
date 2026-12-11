@@ -80,7 +80,7 @@ class ChildModeTest extends TestCase
         $this->addActivity('Brush teeth');
 
         $this->actingAs($this->user);
-        $this->get(route('parent.child-mode'))->assertOk()->assertSee('Hallo Aiman')->assertSee('Brush teeth')->assertSee('Tap to start');
+        $this->get(route('parent.child-mode'))->assertOk()->assertSee('Hello Aiman')->assertSee('Brush teeth')->assertSee('Tap to start');
         $this->get(route('child.tasks'))->assertOk()->assertSee('My Tasks')->assertSee('Brush teeth');
         $this->get(route('child.rewards'))->assertOk()->assertSee('Reward Shop');
         $this->get(route('child.help'))->assertOk()->assertSee('URGENT HELP');
@@ -289,7 +289,7 @@ class ChildModeTest extends TestCase
         ]);
 
         // the other parent sees no activities and cannot start ours
-        $this->actingAs($other)->get(route('parent.child-mode'))->assertSee('Hallo Sara')->assertDontSee('Piano practice');
+        $this->actingAs($other)->get(route('parent.child-mode'))->assertSee('Hello Sara')->assertDontSee('Piano practice');
         $this->post(route('child.start'));
         $this->assertSame('Not Started', DB::table('activities')->where('activity_name', 'Piano practice')->value('status'));
     }
@@ -297,7 +297,7 @@ class ChildModeTest extends TestCase
     public function test_a_new_day_starts_with_5_default_tasks(): void
     {
         $this->actingAs($this->user);
-        $this->get(route('parent.child-mode'))->assertOk()->assertSee('Hallo Aiman')->assertSee('Parent: ' . $this->user->name)->assertSee('Wake up');
+        $this->get(route('parent.child-mode'))->assertOk()->assertSee('Hello Aiman')->assertSee('Parent: ' . $this->user->name)->assertSee('Wake up');
         $this->assertSame(5, DB::table('activities')->count());
 
         // opening it again does not add them twice

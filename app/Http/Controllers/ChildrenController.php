@@ -86,7 +86,6 @@ class ChildrenController extends Controller
         $child = Child::create([
             'parent_id' => $request->user()->user_id,
             'child_name' => $data['name'],
-            'mykad_number' => $data['mykad_number'] !== '' ? $data['mykad_number'] : null,
             'date_of_birth' => $data['dob'],
             'gender' => $data['gender'],
             'diagnosis_level' => $data['diagnosis'],
@@ -107,11 +106,10 @@ class ChildrenController extends Controller
 
         abort_unless($found, 404);
 
-        $data = $this->validated($request, $found->child_id);
+        $data = $this->validated($request);
 
         $found->fill([
             'child_name' => $data['name'],
-            'mykad_number' => $data['mykad_number'] !== '' ? $data['mykad_number'] : null,
             'date_of_birth' => $data['dob'],
             'gender' => $data['gender'],
             'diagnosis_level' => $data['diagnosis'],
@@ -131,20 +129,16 @@ class ChildrenController extends Controller
         return redirect()->route('parent.children')->with('message', 'Child profile saved.');
     }
 
-    // $ignoreId is the child we are editing, so its own MyKad number is not "already used"
-    private function validated(Request $request, ?int $ignoreId = null): array
+    private function validated(Request $request): array
     {
         $request->merge([
             'name' => trim((string) $request->input('name')),
             'dob' => trim((string) $request->input('dob')),
             'notes' => trim((string) $request->input('notes')),
-            // "210101-01-1234" and "210101011234" are the same, so keep only the digits
-            'mykad_number' => preg_replace('/\D/', '', (string) $request->input('mykad_number')),
         ]);
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
-            'mykad_number' => ['nullable', 'digits:12', Rule::unique('children', 'mykad_number')->ignore($ignoreId, 'child_id')],
             'dob' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
             'gender' => ['required', Rule::in(['Female', 'Male'])],
             'diagnosis' => ['required', Rule::in(ParentModeService::DIAGNOSIS_LIST)],
@@ -152,8 +146,6 @@ class ChildrenController extends Controller
             'photo' => ['nullable', 'file', 'mimes:jpg,jpeg,png,gif,webp', 'max:1953'],
         ], [
             'name.required' => 'Child name is required.',
-            'mykad_number.digits' => 'MyKad number must have 12 digits.',
-            'mykad_number.unique' => 'This MyKad number is already used by another child.',
             'dob.required' => 'Please choose a valid date of birth.',
             'dob.date_format' => 'Please choose a valid date of birth.',
             'dob.before_or_equal' => 'Date of birth cannot be in the future.',
@@ -161,7 +153,6 @@ class ChildrenController extends Controller
         ]);
 
         $data['notes'] = (string) ($data['notes'] ?? '');
-        $data['mykad_number'] = (string) ($data['mykad_number'] ?? '');
 
         return $data;
     }

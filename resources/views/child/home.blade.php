@@ -2,7 +2,7 @@
 @extends('child.layout', ['pageTitle' => 'Home', 'pageCss' => 'child_home.css', 'active' => 'home', 'background' => 'blue'])
 
 @section('content')
-<h1 class="hello">Hallo {{ $child->child_name }} 👋</h1>
+<h1 class="hello">Hello {{ $child->child_name }} 👋</h1>
 
 @if (session('notice'))
     <div class="notice">{{ session('notice') }}</div>
