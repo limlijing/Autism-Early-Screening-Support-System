@@ -29,7 +29,7 @@ $background = "blue";
 include "../includes/child_header.php";
 ?>
 
-<h1 class="hello">Hallo <?= h($child["name"]) ?> 👋</h1>
+<h1 class="hello">Hello <?= h($child["name"]) ?> 👋</h1>
 
 <?php if ($notice !== ""): ?>
     <div class="notice"><?= h($notice) ?></div>
