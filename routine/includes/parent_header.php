@@ -25,7 +25,7 @@ $parent = getParent();
         <div class="header-links">
             <!-- Support and the bell are not finished yet -->
             <a href="#">Support</a>
-            <a href="#">🔔</a>
+            <a href="../../screening/notification.php">🔔</a>
             <a href="profile.php">
                 <span class="initials"><?= h(getInitials($parent["name"])) ?></span>
                 <?= h($parent["name"]) ?>
@@ -40,11 +40,11 @@ $parent = getParent();
 
             <a class="<?= $active === "home" ? "active" : "" ?>" href="home.php">🏠 Home</a>
             <a class="<?= $active === "routine" ? "active" : "" ?>" href="routine.php">📅 Daily Routine</a>
-            
-            
-            
-            <!-- Report page---> 
-             <?php
+
+
+
+            <!-- Report page--->
+            <?php
             $reportParams = [
                 'parent'   => $parent['email'] ?? $parent['Pemail'] ?? 'lee@example.com',
                 'home_url' => '../../routine/parent/home.php',
@@ -53,15 +53,15 @@ $parent = getParent();
             if ($activeChildId > 0) {
                 $reportParams['child_id'] = $activeChildId;
             }
-        ?>
-        <a class="<?= ($active ?? '') === 'report' ? 'active' : '' ?>" href="../../ngo_analysed/parent_side/screening_report.php?<?= h(http_build_query($reportParams)) ?>">📊 Report</a>
-            
+            ?>
+            <a class="<?= ($active ?? '') === 'report' ? 'active' : '' ?>" href="../../ngo_analysed/parent_side/screening_report.php?<?= h(http_build_query($reportParams)) ?>">📊 Report</a>
+
             <a class="<?= $active === "children" ? "active" : "" ?>" href="children.php">👧 My Children</a>
             <a class="<?= $active === "profile" ? "active" : "" ?>" href="profile.php">👤 Profile</a>
-           
-           
-            <!-- Notifications page is not finished yet -->
-            <a href="#">🔔 Notifications</a>
+
+
+
+            <a href="../../screening/notification.php">🔔 Notifications</a>
 
             <div class="sidebar-box">
                 <strong>Need support?</strong>
