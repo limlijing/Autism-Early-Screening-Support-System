@@ -43,7 +43,7 @@
             <a class="{{ $active === 'home' ? 'active' : '' }}" href="{{ route('parent.home') }}">🏠 Home</a>
             <a class="{{ $active === 'routine' ? 'active' : '' }}" href="{{ route('parent.routine') }}">📅 Daily Routine</a>
             <!-- Report page is not finished yet -->
-            <a href="#">📊 Report</a>
+            <a class="{{ ($active ?? '') === 'report' ? 'active' : '' }}" href="{{ route('parent.report') }}">📊 Report</a>
             <a class="{{ $active === 'children' ? 'active' : '' }}" href="{{ route('parent.children') }}">👧 My Children</a>
             <a class="{{ $active === 'profile' ? 'active' : '' }}" href="{{ route('parent.profile') }}">👤 Profile</a>
             <!-- Notifications page is not finished yet -->
