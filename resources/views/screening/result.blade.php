@@ -58,7 +58,7 @@
                 @if ($risk === 'Moderate Risk')
                     <a href="{{ route('parent.screening.start') }}" class="btn btn-primary">Re-Test</a>
                 @else
-                    <a href="{{ route('parent.notifications') }}" class="btn btn-primary">View Notifications</a>
+                    <a href="{{ route('parent.home') }}" class="btn btn-primary">Back to Home</a>
                 @endif
 
                 <a href="{{ route('parent.screening.start') }}" class="btn btn-outline">Back to Screening</a>
