@@ -57,8 +57,4 @@
         </div>
     @endforeach
 @endif
-
-<div style="margin-top: 20px;">
-    <a href="{{ route('parent.screening.start') }}" class="btn btn-outline">Back to Screening</a>
-</div>
 @endsection
