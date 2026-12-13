@@ -43,10 +43,8 @@
                 Completed on {{ $latestRecord->date_completed?->format('d M Y, h:i A') }}.
             </p>
             <div class="card-footer">
-                <a href="{{ route('parent.screening.result', ['record' => $latestRecord->screening_id]) }}" class="btn btn-outline">
-                    View Full Report
-                </a>
-            </div>
+    <a href="{{ route('parent.report') }}" class="btn btn-outline">View Full Report</a>
+</div>
         </div>
     @endif
 </div>
