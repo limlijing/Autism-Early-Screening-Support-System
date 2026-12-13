@@ -21,6 +21,12 @@
         <span>›</span>
     </a>
 
+    <a href="{{ route('parent.report') }}">
+        <span class="link-icon">📊</span>
+        <span class="link-text"><strong>Screening Report</strong><small>View your child's screening history and reports</small></span>
+        <span>›</span>
+    </a>
+
     <a href="{{ route('parent.routine') }}">
         <span class="link-icon">📅</span>
         <span class="link-text"><strong>Daily Routine Management</strong><small>Manage your child's routine</small></span>

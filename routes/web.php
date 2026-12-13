@@ -5,6 +5,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ChildrenController;
 use App\Http\Controllers\ChildModeController;
 use App\Http\Controllers\EmailVerificationController;
+use App\Http\Controllers\NgoController;
 use App\Http\Controllers\ParentController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\RoutineController;
@@ -121,8 +122,10 @@ Route::middleware(['auth', 'role:parent'])->prefix('parent')->group(function () 
     Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead'])->whereNumber('notification')->name('parent.notifications.read');
     Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('parent.notifications.read-all');
     Route::delete('/notifications/{notification}', [NotificationController::class, 'destroy'])->whereNumber('notification')->name('parent.notifications.destroy');
+    Route::get('/report', [NgoController::class, 'parentReport'])->name('parent.report');
 });
 
+// Admin pages (was routine/admin/*.php)
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     // TODO: replace with the NGO module (currently ngo_analysed/) once it is migrated.
 
@@ -131,5 +134,21 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead'])->whereNumber('notification')->name('admin.notifications.read');
     Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('admin.notifications.read-all');
 
-    Route::view('/dashboard', 'placeholder', ['title' => 'NGO Administrator Dashboard'])->name('admin.dashboard');
+    Route::get('/dashboard', [NgoController::class, 'dashboard'])->name('admin.dashboard');
+    Route::get('/accounts', [NgoController::class, 'accounts'])->name('admin.accounts');
+    Route::get('/accounts/view', [NgoController::class, 'accountView'])->name('admin.accounts.view');
+    Route::get('/records', [NgoController::class, 'records'])->name('admin.records');
+    Route::get('/history', [NgoController::class, 'history'])->name('admin.history');
+
+    Route::get('/notes', [NgoController::class, 'notes'])->name('admin.notes');
+    Route::post('/notes', [NgoController::class, 'notesAction'])->name('admin.notes.action');
+
+    Route::get('/questions', [NgoController::class, 'questions'])->name('admin.questions');
+    Route::post('/questions', [NgoController::class, 'questionsAction'])->name('admin.questions.action');
+    Route::match(['get', 'post'], '/questions/form', [NgoController::class, 'questionForm'])->name('admin.questions.form');
+
+    Route::get('/report', [NgoController::class, 'report'])->name('admin.report');
+    Route::post('/report', [NgoController::class, 'reportAction'])->name('admin.report.action');
+    Route::get('/report/view', [NgoController::class, 'reportView'])->name('admin.report.view');
+    Route::get('/report/export', [NgoController::class, 'reportExport'])->name('admin.report.export');
 });

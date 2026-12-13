@@ -1,0 +1,18 @@
+/* ngo.css - the pink theme used by the NGO pages (same look as Parent Mode) */
+body            { background: #fdf0f3; }
+.top-bar        { background: #ffffff; border-bottom: 1px solid #f1d5dc; }
+.side-menu      { background: #ffffff; min-height: calc(100vh - 56px); border-right: 1px solid #f1d5dc; }
+.menu-link      { display: block; padding: 10px 14px; margin-bottom: 6px; border-radius: 10px;
+                  color: #2b2b44; text-decoration: none; font-weight: 500; }
+.menu-link:hover  { background: #f9dfe6; }
+.menu-link.active { background: #f8c9d4; color: #b83a5c; }
+.page-title     { font-weight: 700; color: #1f2347; }
+.stat-card      { border: 0; border-radius: 16px; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+.stat-number    { font-size: 2rem; font-weight: 700; color: #b83a5c; }
+.card           { border-radius: 16px; border: 0; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+
+/* When printing (Save as PDF) hide the menu and buttons */
+@media print {
+    .no-print, .side-menu, .top-bar { display: none !important; }
+    body { background: #ffffff; }
+}

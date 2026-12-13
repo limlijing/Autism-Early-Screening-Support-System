@@ -30,7 +30,6 @@ $menu = [
     <span class="navbar-brand mb-0 fw-bold">Early Support <small class="text-muted fw-normal">| NGO Mode</small></span>
     <span class="text-muted small">Logged in as <strong><?= e($adminUsername) ?></strong></span>
 </nav>
-
 <div class="container-fluid">
     <div class="row">
         <!-- Left menu -->
@@ -41,7 +40,6 @@ $menu = [
             <hr>
             <a href="logout.php" class="menu-link">Logout</a>
         </aside>
-
         <!-- Page content starts here -->
         <main class="col-md-9 col-lg-10 py-4 px-4">
             <h2 class="page-title mb-3"><?= e($pageTitle) ?></h2>
