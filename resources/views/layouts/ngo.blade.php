@@ -7,6 +7,7 @@
         'reports'   => [route('admin.report'),    'Reports'],
         'notes'     => [route('admin.notes'),     'Recommendation Notes'],
         'questions' => [route('admin.questions'), 'Screening Questions'],
+        'notifications' => [route('admin.notifications'), 'Notifications'],
     ];
     $adminUsername = auth()->user()->name ?? auth()->user()->email ?? 'Admin';
 @endphp
