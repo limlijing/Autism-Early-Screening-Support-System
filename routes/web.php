@@ -8,7 +8,10 @@ use App\Http\Controllers\EmailVerificationController;
 use App\Http\Controllers\ParentController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\RoutineController;
+use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\ScreeningController;
 use Illuminate\Support\Facades\Route;
+
 
 
 /*
@@ -16,7 +19,8 @@ use Illuminate\Support\Facades\Route;
 | Entry point
 |--------------------------------------------------------------------------
 */
-Route::get('/', fn () => redirect()->route('choose-mode'));
+
+Route::get('/', fn() => redirect()->route('choose-mode'));
 Route::get('/choose-mode', [AuthController::class, 'showChooseMode'])->name('choose-mode');
 
 /*
@@ -105,9 +109,27 @@ Route::middleware(['auth', 'role:parent'])->prefix('parent')->group(function () 
     Route::post('/children/create', [ChildrenController::class, 'store'])->name('parent.children.store');
     Route::get('/children/{child}/edit', [ChildrenController::class, 'edit'])->whereNumber('child')->name('parent.children.edit');
     Route::post('/children/{child}/edit', [ChildrenController::class, 'update'])->whereNumber('child')->name('parent.children.update');
+
+    // M-CHAT-R Screening
+    Route::get('/screening', [ScreeningController::class, 'start'])->name('parent.screening.start');
+    Route::get('/screening/question/{step}', [ScreeningController::class, 'question'])->whereNumber('step')->name('parent.screening.question');
+    Route::post('/screening/question/{step}', [ScreeningController::class, 'answer'])->whereNumber('step')->name('parent.screening.answer');
+    Route::get('/screening/result/{record}', [ScreeningController::class, 'result'])->whereNumber('record')->name('parent.screening.result');
+
+    // Parent Notifications
+    Route::get('/notifications', [NotificationController::class, 'parentIndex'])->name('parent.notifications');
+    Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead'])->whereNumber('notification')->name('parent.notifications.read');
+    Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('parent.notifications.read-all');
+    Route::delete('/notifications/{notification}', [NotificationController::class, 'destroy'])->whereNumber('notification')->name('parent.notifications.destroy');
 });
 
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     // TODO: replace with the NGO module (currently ngo_analysed/) once it is migrated.
+
+    // Admin Notifications
+    Route::get('/notifications', [NotificationController::class, 'adminIndex'])->name('admin.notifications');
+    Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead'])->whereNumber('notification')->name('admin.notifications.read');
+    Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('admin.notifications.read-all');
+
     Route::view('/dashboard', 'placeholder', ['title' => 'NGO Administrator Dashboard'])->name('admin.dashboard');
 });

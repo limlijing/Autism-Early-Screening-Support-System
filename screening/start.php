@@ -1,3 +1,4 @@
+//start.php
 <?php
 include "../routine/includes/functions.php";
 require_once "../ngo_analysed/includes/db.php";
