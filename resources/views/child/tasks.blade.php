@@ -14,7 +14,7 @@
         @foreach ($activities as $activity)
             <div class="task-row">
                 <span class="activity-icon">{{ $activity->icon }}</span>
-                <strong>{{ $activity->activity_name }}</strong>
+                <strong>{{ $activity->ActivityName }}</strong>
 
                 @if ($activity->status === 'Completed')
                     <span class="check done">✓</span>
@@ -38,7 +38,7 @@
         <div class="box box-green">
             <small>NEXT UP</small>
             @if ($now)
-                <h3>{{ $now->activity_name }}</h3>
+                <h3>{{ $now->ActivityName }}</h3>
                 <a class="big-button indigo inline" href="{{ route('parent.child-mode') }}">Go</a>
             @else
                 <h3>All done!</h3>

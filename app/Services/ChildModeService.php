@@ -43,9 +43,9 @@ class ChildModeService
     {
         $today = today()->toDateString();
 
-        $hasRoutine = DB::table('routines')
+        $hasRoutine = DB::table('daily_routine')
             ->where('child_id', $child->child_id)
-            ->where('routine_date', $today)
+            ->where('RoutineDate', $today)
             ->exists();
 
         if ($hasRoutine) {
@@ -92,7 +92,7 @@ class ChildModeService
             if ($foundCurrent && self::isOpen($activity)) {
                 return $activity;
             }
-            if ($activity->activity_id === $current->activity_id) {
+            if ($activity->ActivityID === $current->ActivityID) {
                 $foundCurrent = true;
             }
         }
@@ -133,24 +133,24 @@ class ChildModeService
             $changes['completed_at'] = now();
         }
 
-        DB::table('activities')->where('activity_id', $activity->activity_id)->update($changes);
+        DB::table('routine_activity')->where('ActivityID', $activity->ActivityID)->update($changes);
 
         DB::table('activity_progress')->insert([
-            'activity_id' => $activity->activity_id,
+            'activity_id' => $activity->ActivityID,
             'child_id' => $child->child_id,
-            'activity_status' => $status,
-            'updated_at' => now(),
+            'ActivityStatus' => $status,
+            'UpdateDateTime' => now(),
         ]);
 
         if ($status === 'Completed') {
-            $this->giveStar($child, $activity->activity_id);
+            $this->giveStar($child, $activity->ActivityID);
         }
     }
 
     private function giveStar(Child $child, int $activityId): void
     {
         // each activity gives only one star
-        $alreadyGiven = DB::table('rewards')
+        $alreadyGiven = DB::table('reward')
             ->where('activity_id', $activityId)
             ->where('reward_type', 'Star')
             ->exists();
@@ -159,12 +159,12 @@ class ChildModeService
             return;
         }
 
-        DB::table('rewards')->insert([
+        DB::table('reward')->insert([
             'child_id' => $child->child_id,
             'activity_id' => $activityId,
             'reward_type' => 'Star',
-            'stars_awarded' => 1,
-            'date_earned' => now(),
+            'StarAwarded' => 1,
+            'RewardDateTime' => now(),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -179,7 +179,7 @@ class ChildModeService
     {
         $activityId = null;
         if ($activity) {
-            $activityId = $activity->activity_id;
+            $activityId = $activity->ActivityID;
         }
 
         $requestValue = null;
@@ -193,15 +193,14 @@ class ChildModeService
             $status = 'Pending';
         }
 
-        DB::table('change_requests')->insert([
+        DB::table('activity_requests')->insert([
             'child_id' => $child->child_id,
             'activity_id' => $activityId,
-            'request_type' => $type,
+            'RequestType' => $type,
             'request_value' => $requestValue,
-            'request_status' => $status,
-            'request_date' => now(),
+            'RequestStatus' => $status,
+            'RequestDateTime' => now(),
             'created_at' => now(),
-            'updated_at' => now(),
         ]);
     }
 
@@ -227,12 +226,12 @@ class ChildModeService
             return false;
         }
 
-        DB::table('rewards')->insert([
+        DB::table('reward')->insert([
             'child_id' => $child->child_id,
             'reward_type' => $name,
             'reward_key' => $key,
-            'stars_awarded' => $cost, // the stars that were spent
-            'date_earned' => now(),
+            'StarAwarded' => $cost, // the stars that were spent
+            'RewardDateTime' => now(),
             'redeemed_at' => now(),
             'created_at' => now(),
             'updated_at' => now(),
@@ -247,10 +246,10 @@ class ChildModeService
     // The rewards this child redeemed (newest first)
     public function myRewards(Child $child): Collection
     {
-        return DB::table('change_requests')
+        return DB::table('activity_requests')
             ->where('child_id', $child->child_id)
-            ->where('request_type', 'Reward')
-            ->orderByDesc('request_id')
+            ->where('RequestType', 'Reward')
+            ->orderByDesc('RequestID')
             ->get();
     }
 }

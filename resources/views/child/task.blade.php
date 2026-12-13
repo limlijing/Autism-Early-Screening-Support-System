@@ -4,7 +4,7 @@
 @section('content')
 <p class="back-link"><a href="{{ route('parent.child-mode') }}">← Back to My Day</a></p>
 
-<h1 class="task-title">{{ $now->icon }} {{ $now->activity_name }}</h1>
+<h1 class="task-title">{{ $now->icon }} {{ $now->ActivityName }}</h1>
 
 <div class="child-grid">
 
@@ -41,7 +41,7 @@
         <div class="next-mini">
             @if ($next)
                 <div class="big-picture">{{ $next->icon }}</div>
-                <strong>{{ $next->activity_name }}</strong>
+                <strong>{{ $next->ActivityName }}</strong>
             @else
                 <div class="big-picture">🏁</div>
                 <strong>Last one!</strong>

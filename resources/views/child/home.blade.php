@@ -25,7 +25,7 @@
                         <button>
                             <em class="tag">NOW</em>
                             <div class="big-picture">{{ $now->icon }}</div>
-                            <strong>{{ $now->activity_name }}</strong>
+                            <strong>{{ $now->ActivityName }}</strong>
                             <small>{{ $now->status === 'In Progress' ? 'Tap to continue' : 'Tap to start' }}</small>
                         </button>
                     </form>
@@ -35,7 +35,7 @@
                     <em class="tag">NEXT</em>
                     @if ($next)
                         <div class="big-picture">{{ $next->icon }}</div>
-                        <strong>{{ $next->activity_name }}</strong>
+                        <strong>{{ $next->ActivityName }}</strong>
                     @else
                         <div class="big-picture">🏁</div>
                         <strong>Last one!</strong>

@@ -46,7 +46,7 @@
     @foreach ($myRewards as $myReward)
         <div class="my-reward">
             <strong>{{ $myReward->request_value }}</strong>
-            @if ($myReward->request_status === 'Given')
+            @if ($myReward->RequestStatus === 'Given')
                 <span class="reward-given">Given ✓</span>
             @else
                 <span class="reward-waiting">Waiting for your parent</span>

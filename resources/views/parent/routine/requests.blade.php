@@ -19,19 +19,19 @@
 
     <div class="request-grid">
         @foreach ($pending as $request)
-            <div class="request-card {{ $pm::requestColor($request->request_type) }}">
-                <span class="request-icon">{{ $pm::requestIcon($request->request_type) }}</span>
+            <div class="request-card {{ $pm::requestColor($request->RequestType) }}">
+                <span class="request-icon">{{ $pm::requestIcon($request->RequestType) }}</span>
                 <div>
                     <strong>{{ $pm::requestText($request) }}</strong>
-                    <small>Requested at {{ \Illuminate\Support\Carbon::parse($request->request_date)->format('h:i A') }}</small>
+                    <small>Requested at {{ \Illuminate\Support\Carbon::parse($request->RequestDateTime)->format('h:i A') }}</small>
 
                     <form method="post" action="{{ route('parent.routine.requests.answer') }}">
                         @csrf
-                        <input type="hidden" name="id" value="{{ $request->request_id }}">
-                        @if ($request->request_type === 'Change Activity')
+                        <input type="hidden" name="id" value="{{ $request->RequestID }}">
+                        @if ($request->RequestType === 'Change Activity')
                             <button class="button" name="decision" value="approve">Approve</button>
                             <button class="button button-light" name="decision" value="dismiss">Not Now</button>
-                        @elseif ($request->request_type === 'Reward')
+                        @elseif ($request->RequestType === 'Reward')
                             <button class="button" name="decision" value="seen">Give reward</button>
                         @else
                             <button class="button" name="decision" value="seen">Got it</button>
@@ -50,11 +50,11 @@
 
     <div class="request-grid">
         @foreach ($history as $request)
-            <div class="request-card {{ $pm::requestColor($request->request_type) }}">
-                <span class="request-icon">{{ $pm::requestIcon($request->request_type) }}</span>
+            <div class="request-card {{ $pm::requestColor($request->RequestType) }}">
+                <span class="request-icon">{{ $pm::requestIcon($request->RequestType) }}</span>
                 <div>
                     <strong>{{ $pm::requestText($request) }}</strong>
-                    <small>{{ \Illuminate\Support\Carbon::parse($request->request_date)->format('d M Y, h:i A') }} · {{ $request->request_status }}</small>
+                    <small>{{ \Illuminate\Support\Carbon::parse($request->RequestDateTime)->format('d M Y, h:i A') }} · {{ $request->RequestStatus }}</small>
                 </div>
             </div>
         @endforeach

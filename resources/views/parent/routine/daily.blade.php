@@ -20,9 +20,9 @@
 
         @foreach ($activities as $activity)
             <div class="activity-row">
-                <span class="time-text">{{ \Illuminate\Support\Carbon::parse($activity->start_time)->format('h:i A') }}</span>
+                <span class="time-text">{{ \Illuminate\Support\Carbon::parse($activity->ScheduledTime)->format('h:i A') }}</span>
                 <span class="activity-icon">{{ $activity->icon }}</span>
-                <strong>{{ $activity->activity_name }}</strong>
+                <strong>{{ $activity->ActivityName }}</strong>
 
                 @if ($activity->status === 'Completed')
                     <span class="check done">✓</span>

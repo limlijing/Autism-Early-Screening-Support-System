@@ -41,7 +41,7 @@ class ChildModeTest extends TestCase
             'duration' => 10, 'icon' => '🪥', 'instructions' => 'Be gentle',
         ]);
 
-        return (int) DB::table('activities')->where('activity_name', $name)->value('activity_id');
+        return (int) DB::table('routine_activity')->where('ActivityName', $name)->value('ActivityID');
     }
 
     private function stars(): int
@@ -94,7 +94,7 @@ class ChildModeTest extends TestCase
         $this->actingAs($this->user);
         // the first visit adds the 5 default tasks, so the parent deletes them
         $this->get(route('parent.child-mode'));
-        DB::table('activities')->delete();
+        DB::table('routine_activity')->delete();
         $this->get(route('parent.child-mode'))->assertOk()->assertSee('No activities yet');
         $this->get(route('child.task'))->assertRedirect(route('parent.child-mode'));
         $this->get(route('child.break'))->assertRedirect(route('parent.child-mode'));
@@ -110,24 +110,24 @@ class ChildModeTest extends TestCase
 
         $this->post(route('child.start'))->assertRedirect(route('child.task'));
         $this->get(route('child.task'))->assertOk()->assertSee('I am done')->assertSee('Be gentle');
-        $this->assertSame('In Progress', DB::table('activities')->where('activity_id', $id)->value('status'));
-        $this->assertNotNull(DB::table('activities')->where('activity_id', $id)->value('started_at'));
+        $this->assertSame('In Progress', DB::table('routine_activity')->where('ActivityID', $id)->value('status'));
+        $this->assertNotNull(DB::table('routine_activity')->where('ActivityID', $id)->value('started_at'));
 
         // starting again must not restart the timer
-        $started = DB::table('activities')->where('activity_id', $id)->value('started_at');
+        $started = DB::table('routine_activity')->where('ActivityID', $id)->value('started_at');
         $this->post(route('child.start'));
-        $this->assertSame($started, DB::table('activities')->where('activity_id', $id)->value('started_at'));
+        $this->assertSame($started, DB::table('routine_activity')->where('ActivityID', $id)->value('started_at'));
 
         $this->post(route('child.finish'))->assertRedirect(route('child.done'));
-        $this->assertSame('Completed', DB::table('activities')->where('activity_id', $id)->value('status'));
-        $this->assertNotNull(DB::table('activities')->where('activity_id', $id)->value('completed_at'));
+        $this->assertSame('Completed', DB::table('routine_activity')->where('ActivityID', $id)->value('status'));
+        $this->assertNotNull(DB::table('routine_activity')->where('ActivityID', $id)->value('completed_at'));
         $this->assertSame(1, $this->stars());
         $this->assertSame(2, DB::table('activity_progress')->where('activity_id', $id)->count());
 
         // finishing again does nothing (there is no open activity)
         $this->post(route('child.finish'));
         $this->assertSame(1, $this->stars());
-        $this->assertSame(1, DB::table('rewards')->where('activity_id', $id)->where('reward_type', 'Star')->count());
+        $this->assertSame(1, DB::table('reward')->where('activity_id', $id)->where('reward_type', 'Star')->count());
     }
 
     public function test_finish_without_start_does_not_complete_the_activity(): void
@@ -136,7 +136,7 @@ class ChildModeTest extends TestCase
 
         $this->actingAs($this->user)->post(route('child.finish'))->assertRedirect(route('child.done'));
 
-        $this->assertSame('Not Started', DB::table('activities')->where('activity_id', $id)->value('status'));
+        $this->assertSame('Not Started', DB::table('routine_activity')->where('ActivityID', $id)->value('status'));
         $this->assertSame(0, $this->stars());
     }
 
@@ -160,14 +160,14 @@ class ChildModeTest extends TestCase
         $this->actingAs($this->user)->post(route('child.start'));
 
         // 10 minutes activity, started 4 minutes ago: about 360 seconds are left
-        DB::table('activities')->where('activity_id', $id)->update(['started_at' => now()->subMinutes(4)]);
+        DB::table('routine_activity')->where('ActivityID', $id)->update(['started_at' => now()->subMinutes(4)]);
         $left = (int) preg_match('/data-remaining="(\d+)"/', $this->get(route('child.task'))->getContent(), $found) ? (int) $found[1] : -1;
 
         $this->assertGreaterThanOrEqual(355, $left);
         $this->assertLessThanOrEqual(360, $left);
 
         // started a long time ago: the time is up, never below zero
-        DB::table('activities')->where('activity_id', $id)->update(['started_at' => now()->subHours(3)]);
+        DB::table('routine_activity')->where('ActivityID', $id)->update(['started_at' => now()->subHours(3)]);
         $this->get(route('child.task'))->assertSee('data-remaining="0"', false);
     }
 
@@ -179,9 +179,9 @@ class ChildModeTest extends TestCase
 
         $this->actingAs($this->user)->post(route('child.giveup'))->assertRedirect(route('parent.child-mode'));
 
-        $this->assertSame('Skipped', DB::table('activities')->where('activity_id', $id)->value('status'));
+        $this->assertSame('Skipped', DB::table('routine_activity')->where('ActivityID', $id)->value('status'));
         $this->assertSame(0, $this->stars());
-        $this->assertDatabaseHas('change_requests', ['child_id' => $this->child->child_id, 'request_type' => 'Give Up', 'request_status' => 'New']);
+        $this->assertDatabaseHas('activity_requests', ['child_id' => $this->child->child_id, 'RequestType' => 'Give Up', 'RequestStatus' => 'New']);
 
         $this->get(route('parent.routine.requests'))->assertSee('feels tired and wants a break')->assertSee('Got it');
     }
@@ -193,9 +193,9 @@ class ChildModeTest extends TestCase
         $this->actingAs($this->user);
 
         $this->post(route('child.change.store'), ['pick' => 'Play Puzzle'])->assertRedirect(route('parent.child-mode'));
-        $this->assertDatabaseHas('change_requests', ['request_type' => 'Change Activity', 'request_value' => 'Play Puzzle', 'request_status' => 'Pending']);
+        $this->assertDatabaseHas('activity_requests', ['RequestType' => 'Change Activity', 'request_value' => 'Play Puzzle', 'RequestStatus' => 'Pending']);
 
-        $requestId = DB::table('change_requests')->value('request_id');
+        $requestId = DB::table('activity_requests')->value('RequestID');
         $this->post(route('parent.routine.requests.answer'), ['id' => $requestId, 'decision' => 'approve']);
 
         // the puzzle takes the place of the first activity
@@ -207,7 +207,7 @@ class ChildModeTest extends TestCase
         $this->addActivity('Brush teeth');
 
         $this->actingAs($this->user)->post(route('child.change.store'), ['pick' => 'Fly to the moon'])->assertSessionHasErrors('pick');
-        $this->assertSame(0, DB::table('change_requests')->count());
+        $this->assertSame(0, DB::table('activity_requests')->count());
     }
 
     public function test_help_button_tells_the_parent(): void
@@ -217,7 +217,7 @@ class ChildModeTest extends TestCase
 
         $this->post(route('child.help.send'))->assertRedirect(route('child.help', ['sent' => 1]));
         $this->get(route('child.help', ['sent' => 1]))->assertSee('Help is on the way');
-        $this->assertDatabaseHas('change_requests', ['request_type' => 'Help', 'request_status' => 'New']);
+        $this->assertDatabaseHas('activity_requests', ['RequestType' => 'Help', 'RequestStatus' => 'New']);
         $this->get(route('parent.routine.requests'))->assertSee('needs help with brush teeth');
     }
 
@@ -231,7 +231,7 @@ class ChildModeTest extends TestCase
         $this->post(route('child.rewards.redeem'), ['item' => 'story'])->assertRedirect(route('child.rewards'));
         $this->get(route('child.rewards'))->assertSee('You need more stars for that one.');
         $this->assertSame(2, $this->stars());
-        $this->assertSame(0, DB::table('change_requests')->count());
+        $this->assertSame(0, DB::table('activity_requests')->count());
 
         // an unknown reward is refused too
         $this->post(route('child.rewards.redeem'), ['item' => 'nothing']);
@@ -246,8 +246,8 @@ class ChildModeTest extends TestCase
         $this->post(route('child.rewards.redeem'), ['item' => 'story'])->assertRedirect(route('child.rewards'));
 
         $this->assertSame(2, $this->stars());
-        $this->assertDatabaseHas('rewards', ['child_id' => $this->child->child_id, 'reward_key' => 'story', 'stars_awarded' => 3]);
-        $this->assertDatabaseHas('change_requests', ['request_type' => 'Reward', 'request_value' => 'Extra Story Time', 'request_status' => 'New']);
+        $this->assertDatabaseHas('reward', ['child_id' => $this->child->child_id, 'reward_key' => 'story', 'StarAwarded' => 3]);
+        $this->assertDatabaseHas('activity_requests', ['RequestType' => 'Reward', 'request_value' => 'Extra Story Time', 'RequestStatus' => 'New']);
 
         $this->get(route('child.rewards'))->assertSee('Reward redeemed')->assertSee('Waiting for your parent')->assertSee('You have 2 stars');
         $this->get(route('parent.routine.requests'))->assertSee('redeemed a reward: Extra Story Time')->assertSee('Give reward');
@@ -257,14 +257,14 @@ class ChildModeTest extends TestCase
     {
         $this->actingAs($this->user);
         $this->get(route('parent.child-mode'));
-        DB::table('activities')->delete();
+        DB::table('routine_activity')->delete();
         $this->giveStars(3);
         $this->post(route('child.rewards.redeem'), ['item' => 'story']);
 
-        $requestId = DB::table('change_requests')->where('request_type', 'Reward')->value('request_id');
+        $requestId = DB::table('activity_requests')->where('RequestType', 'Reward')->value('RequestID');
         $this->post(route('parent.routine.requests.answer'), ['id' => $requestId, 'decision' => 'seen']);
 
-        $this->assertDatabaseHas('change_requests', ['request_id' => $requestId, 'request_status' => 'Given']);
+        $this->assertDatabaseHas('activity_requests', ['RequestID' => $requestId, 'RequestStatus' => 'Given']);
         $this->get(route('child.rewards'))->assertSee('Given ✓');
         $this->get(route('child.tasks'))->assertSee('Extra Story Time');
         $this->get(route('parent.child-mode'))->assertSee('Extra Story Time')->assertSee('Tap to start');
@@ -273,7 +273,7 @@ class ChildModeTest extends TestCase
         $this->post(route('child.start'));
         $this->post(route('child.finish'));
         $this->assertSame(0, $this->stars());
-        $this->assertSame(0, DB::table('rewards')->where('reward_type', 'Star')->sum('stars_awarded'));
+        $this->assertSame(0, DB::table('reward')->where('reward_type', 'Star')->sum('StarAwarded'));
     }
 
     // ------------------------------------------------------------- isolation
@@ -291,17 +291,17 @@ class ChildModeTest extends TestCase
         // the other parent sees no activities and cannot start ours
         $this->actingAs($other)->get(route('parent.child-mode'))->assertSee('Hello Sara')->assertDontSee('Piano practice');
         $this->post(route('child.start'));
-        $this->assertSame('Not Started', DB::table('activities')->where('activity_name', 'Piano practice')->value('status'));
+        $this->assertSame('Not Started', DB::table('routine_activity')->where('ActivityName', 'Piano practice')->value('status'));
     }
 
     public function test_a_new_day_starts_with_5_default_tasks(): void
     {
         $this->actingAs($this->user);
         $this->get(route('parent.child-mode'))->assertOk()->assertSee('Hello Aiman')->assertSee('Parent: ' . $this->user->name)->assertSee('Wake up');
-        $this->assertSame(5, DB::table('activities')->count());
+        $this->assertSame(5, DB::table('routine_activity')->count());
 
         // opening it again does not add them twice
         $this->get(route('parent.child-mode'));
-        $this->assertSame(5, DB::table('activities')->count());
+        $this->assertSame(5, DB::table('routine_activity')->count());
     }
 }

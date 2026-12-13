@@ -172,7 +172,7 @@ class RoutineController extends Controller
 
         if (in_array($decision, ['approve', 'dismiss', 'seen'], true)) {
             $requestId = (int) $request->input('id');
-            $isReward = DB::table('change_requests')->where('request_id', $requestId)->where('request_type', 'Reward')->exists();
+            $isReward = DB::table('activity_requests')->where('RequestID', $requestId)->where('RequestType', 'Reward')->exists();
 
             $this->mode->reviewRequest($request->user(), $requestId, $decision);
 
