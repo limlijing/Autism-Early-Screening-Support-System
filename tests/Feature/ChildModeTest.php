@@ -193,7 +193,7 @@ class ChildModeTest extends TestCase
         $this->actingAs($this->user);
 
         $this->post(route('child.change.store'), ['pick' => 'Play Puzzle'])->assertRedirect(route('parent.child-mode'));
-        $this->assertDatabaseHas('activity_requests', ['RequestType' => 'Change Activity', 'request_value' => 'Play Puzzle', 'RequestStatus' => 'Pending']);
+        $this->assertDatabaseHas('activity_requests', ['RequestType' => 'Change Activity', 'RequestDescription' => 'Play Puzzle', 'RequestStatus' => 'Pending']);
 
         $requestId = DB::table('activity_requests')->value('RequestID');
         $this->post(route('parent.routine.requests.answer'), ['id' => $requestId, 'decision' => 'approve']);
@@ -247,7 +247,7 @@ class ChildModeTest extends TestCase
 
         $this->assertSame(2, $this->stars());
         $this->assertDatabaseHas('reward', ['child_id' => $this->child->child_id, 'reward_key' => 'story', 'StarAwarded' => 3]);
-        $this->assertDatabaseHas('activity_requests', ['RequestType' => 'Reward', 'request_value' => 'Extra Story Time', 'RequestStatus' => 'New']);
+        $this->assertDatabaseHas('activity_requests', ['RequestType' => 'Reward', 'RequestDescription' => 'Extra Story Time', 'RequestStatus' => 'New']);
 
         $this->get(route('child.rewards'))->assertSee('Reward redeemed')->assertSee('Waiting for your parent')->assertSee('You have 2 stars');
         $this->get(route('parent.routine.requests'))->assertSee('redeemed a reward: Extra Story Time')->assertSee('Give reward');

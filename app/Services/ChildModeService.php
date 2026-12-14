@@ -197,7 +197,7 @@ class ChildModeService
             'child_id' => $child->child_id,
             'activity_id' => $activityId,
             'RequestType' => $type,
-            'request_value' => $requestValue,
+            'RequestDescription' => $requestValue,
             'RequestStatus' => $status,
             'RequestDateTime' => now(),
             'created_at' => now(),

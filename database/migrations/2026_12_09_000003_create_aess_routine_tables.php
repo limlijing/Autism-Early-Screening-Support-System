@@ -46,7 +46,7 @@ return new class extends Migration
             $table->unsignedInteger('child_id');
             $table->unsignedInteger('activity_id')->nullable();
             $table->string('RequestType', 50);
-            $table->string('request_value', 150)->nullable();
+            $table->string('RequestDescription', 150)->nullable();
             $table->string('RequestStatus', 20)->default('Pending');
             $table->text('parent_response')->nullable();
             $table->unsignedInteger('responded_by_user_id')->nullable();

@@ -188,8 +188,8 @@ class RoutineAndChildrenTest extends TestCase
         $this->addActivity('Breakfast');
 
         DB::table('activity_requests')->insert([
-            ['child_id' => $child->child_id, 'activity_id' => $brush, 'RequestType' => 'Help', 'request_value' => '', 'RequestStatus' => 'New', 'RequestDateTime' => now()],
-            ['child_id' => $child->child_id, 'activity_id' => $brush, 'RequestType' => 'Change Activity', 'request_value' => 'Drawing', 'RequestStatus' => 'Pending', 'RequestDateTime' => now()],
+            ['child_id' => $child->child_id, 'activity_id' => $brush, 'RequestType' => 'Help', 'RequestDescription' => '', 'RequestStatus' => 'New', 'RequestDateTime' => now()],
+            ['child_id' => $child->child_id, 'activity_id' => $brush, 'RequestType' => 'Change Activity', 'RequestDescription' => 'Drawing', 'RequestStatus' => 'Pending', 'RequestDateTime' => now()],
         ]);
         [$help, $change] = DB::table('activity_requests')->orderBy('RequestID')->pluck('RequestID');
 

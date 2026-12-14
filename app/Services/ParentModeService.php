@@ -266,13 +266,13 @@ class ParentModeService
         $activity = $request->ActivityName ?? 'an activity';
 
         if ($request->RequestType === 'Change Activity') {
-            return $name . ' wants to do a different activity (' . strtolower((string) $request->request_value) . ').';
+            return $name . ' wants to do a different activity (' . strtolower((string) $request->RequestDescription) . ').';
         }
         if ($request->RequestType === 'Give Up') {
             return $name . ' feels tired and wants a break. ' . $activity . ' was skipped.';
         }
         if ($request->RequestType === 'Reward') {
-            return $name . ' redeemed a reward: ' . $request->request_value . '. Please give it to your child.';
+            return $name . ' redeemed a reward: ' . $request->RequestDescription . '. Please give it to your child.';
         }
 
         return $name . ' needs help with ' . strtolower($activity) . '.';
@@ -346,10 +346,10 @@ class ParentModeService
             DB::table('routine_activity')->insert([
                 'routine_id' => $old->routine_id,
                 'child_id' => $old->child_id,
-                'ActivityName' => (string) $request->request_value,
+                'ActivityName' => (string) $request->RequestDescription,
                 'ScheduledTime' => now()->format('H:i'),
                 'duration' => 15,
-                'icon' => self::CHANGE_OPTIONS[$request->request_value] ?? '⭐',
+                'icon' => self::CHANGE_OPTIONS[$request->RequestDescription] ?? '⭐',
                 'ActivitySequence' => $old->ActivitySequence,
                 'status' => 'Not Started',
                 'created_at' => now(),
@@ -377,7 +377,7 @@ class ParentModeService
 
         $icon = '🎁';
         foreach (ChildModeService::REWARDS as $reward) {
-            if ($reward[0] === $request->request_value) {
+            if ($reward[0] === $request->RequestDescription) {
                 $icon = $reward[1];
             }
         }
@@ -389,7 +389,7 @@ class ParentModeService
         $activityId = DB::table('routine_activity')->insertGetId([
             'routine_id' => $routineId,
             'child_id' => $child->child_id,
-            'ActivityName' => (string) $request->request_value,
+            'ActivityName' => (string) $request->RequestDescription,
             'ScheduledTime' => now()->format('H:i'),
             'duration' => 15,
             'icon' => $icon,
