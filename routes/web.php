@@ -5,11 +5,8 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ChildrenController;
 use App\Http\Controllers\ChildModeController;
 use App\Http\Controllers\EmailVerificationController;
-<<<<<<< HEAD
 use App\Http\Controllers\OkuController;
-=======
 use App\Http\Controllers\NgoController;
->>>>>>> origin/main
 use App\Http\Controllers\ParentController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\RoutineController;
@@ -115,12 +112,6 @@ Route::middleware(['auth', 'role:parent'])->prefix('parent')->group(function () 
     Route::get('/children/{child}/edit', [ChildrenController::class, 'edit'])->whereNumber('child')->name('parent.children.edit');
     Route::post('/children/{child}/edit', [ChildrenController::class, 'update'])->whereNumber('child')->name('parent.children.update');
 
-<<<<<<< HEAD
-    // BPPOKU form, Bahagian A: Biodata Pemohon (one per child; add and edit use the same page)
-    Route::get('/oku', [OkuController::class, 'index'])->name('parent.oku');
-    Route::get('/oku/{child}', [OkuController::class, 'edit'])->whereNumber('child')->name('parent.oku.edit');
-    Route::post('/oku/{child}', [OkuController::class, 'save'])->whereNumber('child')->name('parent.oku.save');
-=======
     // M-CHAT-R Screening
     Route::get('/screening', [ScreeningController::class, 'start'])->name('parent.screening.start');
     Route::get('/screening/question/{step}', [ScreeningController::class, 'question'])->whereNumber('step')->name('parent.screening.question');
@@ -133,7 +124,6 @@ Route::middleware(['auth', 'role:parent'])->prefix('parent')->group(function () 
     Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('parent.notifications.read-all');
     Route::delete('/notifications/{notification}', [NotificationController::class, 'destroy'])->whereNumber('notification')->name('parent.notifications.destroy');
     Route::get('/report', [NgoController::class, 'parentReport'])->name('parent.report');
->>>>>>> origin/main
 });
 
 // Admin pages (was routine/admin/*.php)
