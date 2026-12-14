@@ -92,6 +92,10 @@ Route::middleware(['auth', 'role:parent'])->prefix('parent')->group(function () 
         Route::get('/rewards', [ChildModeController::class, 'rewards'])->name('rewards');
         Route::post('/rewards', [ChildModeController::class, 'redeem'])->name('rewards.redeem');
     });
+    // BPPOKU Form
+    Route::get('/oku', [OkuController::class, 'index'])->name('parent.oku');
+    Route::get('/oku/{child}/edit', [OkuController::class, 'edit'])->whereNumber('child')->name('parent.oku.edit');
+    Route::post('/oku/{child}', [OkuController::class, 'save'])->whereNumber('child')->name('parent.oku.save');
 
     // Daily Routine (was routine/parent/routine.php, daily.php, customise.php, add_activity.php, requests.php, progress.php)
     Route::get('/routine', [RoutineController::class, 'index'])->name('parent.routine');
@@ -117,7 +121,6 @@ Route::middleware(['auth', 'role:parent'])->prefix('parent')->group(function () 
     Route::get('/oku', [OkuController::class, 'index'])->name('parent.oku');
     Route::get('/oku/{child}', [OkuController::class, 'edit'])->whereNumber('child')->name('parent.oku.edit');
     Route::post('/oku/{child}', [OkuController::class, 'save'])->whereNumber('child')->name('parent.oku.save');
-
     // M-CHAT-R Screening
     Route::get('/screening', [ScreeningController::class, 'start'])->name('parent.screening.start');
     Route::get('/screening/question/{step}', [ScreeningController::class, 'question'])->whereNumber('step')->name('parent.screening.question');
@@ -130,7 +133,6 @@ Route::middleware(['auth', 'role:parent'])->prefix('parent')->group(function () 
     Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('parent.notifications.read-all');
     Route::delete('/notifications/{notification}', [NotificationController::class, 'destroy'])->whereNumber('notification')->name('parent.notifications.destroy');
     Route::get('/report', [NgoController::class, 'parentReport'])->name('parent.report');
-
 });
 
 // Admin pages (was routine/admin/*.php)
