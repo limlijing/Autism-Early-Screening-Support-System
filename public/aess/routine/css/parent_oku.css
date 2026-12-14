@@ -1,0 +1,231 @@
+/* parent_oku.css - BPPOKU form pages */
+
+.profile-card {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.profile-card .avatar {
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    background: #fde6ea;
+    font-size: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    flex-shrink: 0;
+}
+
+.profile-card .avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.profile-text {
+    flex: 1;
+}
+
+.card-buttons {
+    display: flex;
+    gap: 8px;
+}
+
+.info-note {
+    margin-bottom: 16px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    background: #fbe9ec;
+    color: #1b2d52;
+    font-size: 14px;
+}
+
+.info-warn {
+    background: #fff3d6;
+}
+
+.status-line {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 6px;
+}
+
+.status {
+    display: inline-block;
+    padding: 2px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.status-new {
+    background: #eeeeee;
+    color: #6c7190;
+}
+
+.status-draft {
+    background: #fff3d6;
+    color: #8a5a00;
+}
+
+.status-done {
+    background: #d9f2e4;
+    color: #1d5a3b;
+}
+
+.progress {
+    height: 6px;
+    margin-top: 8px;
+    border-radius: 6px;
+    background: #f1e3e6;
+    overflow: hidden;
+}
+
+.progress span {
+    display: block;
+    height: 100%;
+    background: #b8446d;
+}
+
+
+/* The form */
+
+.oku-section {
+    padding: 0;
+    overflow: hidden;
+}
+
+.section-title {
+    margin: 0;
+    padding: 12px 20px;
+    background: #b8446d;
+    color: #ffffff;
+    font-size: 15px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+.section-title small {
+    margin-left: 8px;
+    color: #fbe9ec;
+    font-size: 12px;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.oku-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 16px;
+    padding: 18px 20px 6px;
+}
+
+.span-2 {
+    grid-column: 1 / -1;
+}
+
+.form-group small {
+    display: block;
+    margin-top: 3px;
+    font-weight: normal;
+}
+
+.auto-tag {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 0 8px;
+    border-radius: 10px;
+    background: #e4e7ff;
+    color: #4b55c9;
+    font-size: 11px;
+    font-weight: bold;
+    vertical-align: middle;
+}
+
+.group-label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.choice-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.choice {
+    cursor: pointer;
+}
+
+.choice input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.choice span {
+    display: inline-block;
+    padding: 6px 14px;
+    border: 1px solid #e3c9cf;
+    border-radius: 20px;
+    background: #ffffff;
+    font-size: 13px;
+    font-weight: normal;
+}
+
+.choice input:checked + span {
+    background: #b8446d;
+    border-color: #b8446d;
+    color: #ffffff;
+    font-weight: bold;
+}
+
+.choice input:focus-visible + span {
+    outline: 2px solid #7681f2;
+    outline-offset: 2px;
+}
+
+.has-error {
+    border-color: #e05757 !important;
+}
+
+.field-error {
+    display: block;
+    margin-top: 3px;
+    color: #8b2a2a;
+    font-size: 12px;
+    font-weight: normal;
+}
+
+.same-address {
+    margin-bottom: 12px;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+.sticky-buttons {
+    position: sticky;
+    bottom: 0;
+    padding: 12px 0;
+    background: linear-gradient(to top, #f5f5f5 70%, rgba(245, 245, 245, 0));
+}
+
+@media (max-width: 800px) {
+    .oku-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .profile-card {
+        flex-wrap: wrap;
+    }
+}

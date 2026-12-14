@@ -33,6 +33,15 @@
         <span>›</span>
     </a>
 
+    <a href="{{ $child ? route('parent.oku.edit', $child->child_id) : route('parent.oku') }}">
+        <span class="link-icon">📋</span>
+        <span class="link-text">
+            <strong>BPPOKU Form <span class="oku-pill oku-pill-{{ $oku['class'] }}">{{ $oku['label'] }}</span></strong>
+            <small>Borang Permohonan Pendaftaran OKU &ndash; Bahagian A. Your details are filled in for you.</small>
+        </span>
+        <span>›</span>
+    </a>
+
     <a href="{{ route('parent.children') }}">
         <span class="link-icon">👧</span>
         <span class="link-text"><strong>Children Profile</strong><small>Add or update your children</small></span>
