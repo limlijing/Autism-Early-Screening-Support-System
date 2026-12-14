@@ -116,6 +116,11 @@ Route::middleware(['auth', 'role:parent'])->prefix('parent')->group(function () 
     Route::get('/children/{child}/edit', [ChildrenController::class, 'edit'])->whereNumber('child')->name('parent.children.edit');
     Route::post('/children/{child}/edit', [ChildrenController::class, 'update'])->whereNumber('child')->name('parent.children.update');
 
+
+    // BPPOKU form, Bahagian A: Biodata Pemohon (one per child; add and edit use the same page)
+    Route::get('/oku', [OkuController::class, 'index'])->name('parent.oku');
+    Route::get('/oku/{child}', [OkuController::class, 'edit'])->whereNumber('child')->name('parent.oku.edit');
+    Route::post('/oku/{child}', [OkuController::class, 'save'])->whereNumber('child')->name('parent.oku.save');
     // M-CHAT-R Screening
     Route::get('/screening', [ScreeningController::class, 'start'])->name('parent.screening.start');
     Route::get('/screening/question/{step}', [ScreeningController::class, 'question'])->whereNumber('step')->name('parent.screening.question');
