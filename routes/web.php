@@ -4,6 +4,7 @@ use App\Http\Controllers\AdminAuthController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ChildrenController;
 use App\Http\Controllers\EmailVerificationController;
+use App\Http\Controllers\OkuController;
 use App\Http\Controllers\ParentController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\RoutineController;
@@ -89,6 +90,11 @@ Route::middleware(['auth', 'role:parent'])->prefix('parent')->group(function () 
     Route::post('/children/create', [ChildrenController::class, 'store'])->name('parent.children.store');
     Route::get('/children/{child}/edit', [ChildrenController::class, 'edit'])->whereNumber('child')->name('parent.children.edit');
     Route::post('/children/{child}/edit', [ChildrenController::class, 'update'])->whereNumber('child')->name('parent.children.update');
+
+    // BPPOKU form, Bahagian A: Biodata Pemohon (one per child; add and edit use the same page)
+    Route::get('/oku', [OkuController::class, 'index'])->name('parent.oku');
+    Route::get('/oku/{child}', [OkuController::class, 'edit'])->whereNumber('child')->name('parent.oku.edit');
+    Route::post('/oku/{child}', [OkuController::class, 'save'])->whereNumber('child')->name('parent.oku.save');
 });
 
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {

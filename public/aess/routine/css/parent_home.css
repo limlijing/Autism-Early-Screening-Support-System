@@ -33,3 +33,31 @@
     height: 100%;
     object-fit: cover;
 }
+
+
+/* BPPOKU status pill */
+
+.oku-pill {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 1px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: bold;
+    vertical-align: middle;
+}
+
+.oku-pill-new {
+    background: #eeeeee;
+    color: #6c7190;
+}
+
+.oku-pill-draft {
+    background: #fff3d6;
+    color: #8a5a00;
+}
+
+.oku-pill-done {
+    background: #d9f2e4;
+    color: #1d5a3b;
+}

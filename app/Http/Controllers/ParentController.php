@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Child;
+use App\Services\OkuFormService;
 use App\Services\ParentModeService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -54,7 +55,15 @@ class ParentController extends Controller
             $today['Completed'] = $statuses->filter(fn ($status) => $status === 'Completed')->count();
         }
 
-        return view('parent.home', compact('parent', 'child', 'today'));
+        // BPPOKU form of the child on the banner: not started, draft or completed.
+        $okuApplication = $child ? app(OkuFormService::class)->find($child) : null;
+        $oku = match (true) {
+            !$okuApplication => ['label' => 'Not filled yet', 'class' => 'new'],
+            $okuApplication->isCompleted() => ['label' => 'Completed', 'class' => 'done'],
+            default => ['label' => 'Draft', 'class' => 'draft'],
+        };
+
+        return view('parent.home', compact('parent', 'child', 'today', 'oku'));
     }
 
     // ------------------------------------------------------------------
