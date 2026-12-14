@@ -138,8 +138,8 @@ class ChildModeService
         DB::table('activity_progress')->insert([
             'activity_id' => $activity->ActivityID,
             'child_id' => $child->child_id,
-            'ActivityStatus' => $status,
-            'UpdateDateTime' => now(),
+            'activity_status' => $status,
+            'updated_at' => now(),
         ]);
 
         if ($status === 'Completed') {

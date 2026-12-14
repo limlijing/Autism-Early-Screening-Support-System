@@ -187,24 +187,24 @@ class NgoRepository
     public function activityStats(): array
     {
         return $this->rows(
-            'SELECT ActivityStatus AS status, COUNT(*) AS total
-               FROM activity_progress
-              GROUP BY ActivityStatus
-              ORDER BY ActivityStatus'
+            'SELECT activity_status AS status,COUNT(*) AS total
+            FROM activity_progress
+            GROUP BY activity_status
+            ORDER BY activity_status'
         );
     }
 
     public function activityStatsInRange(string $start, string $end): array
-    {
-        return $this->rows(
-            'SELECT ActivityStatus AS status, COUNT(*) AS total
-               FROM activity_progress
-              WHERE DATE(UpdateDateTime) BETWEEN :start AND :end
-              GROUP BY ActivityStatus
-              ORDER BY ActivityStatus',
-            [':start' => $start, ':end' => $end]
-        );
-    }
+{
+    return $this->rows(
+        'SELECT activity_status AS status, COUNT(*) AS total
+           FROM activity_progress
+          WHERE DATE(updated_at) BETWEEN :start AND :end
+          GROUP BY activity_status
+          ORDER BY activity_status',
+        [':start' => $start, ':end' => $end]
+    );
+}
 
     // ============================ Accounts ============================
 
