@@ -25,20 +25,20 @@
 
     <ul class="sort-list" id="sortList">
         @foreach ($activities as $activity)
-            <li data-id="{{ $activity->activity_id }}">
+            <li data-id="{{ $activity->ActivityID }}">
                 <span class="handle">⋮⋮</span>
                 <span class="activity-icon">{{ $activity->icon }}</span>
 
                 <span class="sort-text">
-                    <strong>{{ $activity->activity_name }}</strong>
-                    <small>{{ \Illuminate\Support\Carbon::parse($activity->start_time)->format('h:i A') }} · {{ $activity->duration }} min</small>
+                    <strong>{{ $activity->ActivityName }}</strong>
+                    <small>{{ \Illuminate\Support\Carbon::parse($activity->ScheduledTime)->format('h:i A') }} · {{ $activity->duration }} min</small>
                 </span>
 
                 <form method="post" action="{{ route('parent.routine.customise.save') }}" onsubmit="return confirm('Remove this activity?')">
                     @csrf
                     <input type="hidden" name="action" value="delete">
                     <input type="hidden" name="d" value="{{ $date }}">
-                    <input type="hidden" name="id" value="{{ $activity->activity_id }}">
+                    <input type="hidden" name="id" value="{{ $activity->ActivityID }}">
                     <button class="icon-button">🗑️</button>
                 </form>
             </li>

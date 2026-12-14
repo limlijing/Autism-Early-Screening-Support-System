@@ -1,0 +1,61 @@
+/* child_task.css */
+
+.task-title {
+    margin-bottom: 14px;
+}
+
+.timer {
+    position: relative;
+    width: 230px;
+    height: 230px;
+    margin: 6px auto;
+}
+
+.timer svg {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+}
+
+.ring-back {
+    fill: none;
+    stroke: #d9efe4;
+    stroke-width: 9;
+}
+
+.ring-front {
+    fill: none;
+    stroke: #2fa36b;
+    stroke-width: 9;
+    stroke-linecap: round;
+}
+
+.timer-text {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    font-size: 42px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.time-chip {
+    display: inline-block;
+    margin: 6px 0 10px 0;
+    padding: 5px 16px;
+    border-radius: 20px;
+    background: #e3f6f0;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.next-mini {
+    padding: 18px;
+    border-radius: 16px;
+    background: #ffffff;
+    text-align: center;
+}

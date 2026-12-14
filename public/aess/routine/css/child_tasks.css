@@ -1,0 +1,15 @@
+/* child_tasks.css */
+
+.task-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 8px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: #f9ebe6;
+}
+
+.task-row strong {
+    flex: 1;
+}

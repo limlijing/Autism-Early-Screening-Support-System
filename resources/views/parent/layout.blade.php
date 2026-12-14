@@ -22,7 +22,7 @@
         <div class="header-links">
             <!-- Support and the bell are not finished yet -->
             <a href="#">Support</a>
-            <a href="#">🔔</a>
+            <a href="{{ route('parent.notifications') }}">🔔</a>
             <a href="{{ route('parent.profile') }}">
                 <span class="initials">{{ \App\Http\Controllers\ParentController::initials($parent->name) }}</span>
                 {{ $parent->name }}
@@ -43,12 +43,12 @@
             <a class="{{ $active === 'home' ? 'active' : '' }}" href="{{ route('parent.home') }}">🏠 Home</a>
             <a class="{{ $active === 'routine' ? 'active' : '' }}" href="{{ route('parent.routine') }}">📅 Daily Routine</a>
             <!-- Report page is not finished yet -->
-            <a href="#">📊 Report</a>
+            <a class="{{ ($active ?? '') === 'report' ? 'active' : '' }}" href="{{ route('parent.report') }}">📊 Report</a>
             <a class="{{ $active === 'children' ? 'active' : '' }}" href="{{ route('parent.children') }}">👧 My Children</a>
             <a class="{{ $active === 'oku' ? 'active' : '' }}" href="{{ route('parent.oku') }}">📋 BPPOKU Form</a>
             <a class="{{ $active === 'profile' ? 'active' : '' }}" href="{{ route('parent.profile') }}">👤 Profile</a>
             <!-- Notifications page is not finished yet -->
-            <a href="#">🔔 Notifications</a>
+            <a class="{{ $active === 'notifications' ? 'active' : '' }}" href="{{ route('parent.notifications') }}">🔔 Notifications</a>
 
             <div class="sidebar-box">
                 <strong>Need support?</strong>

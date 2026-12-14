@@ -1,0 +1,78 @@
+/* child_rewards.css */
+
+.star-chip {
+    padding: 6px 16px;
+    border-radius: 20px;
+    background: #ffffff;
+    font-weight: bold;
+}
+
+.star-banner {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    margin-bottom: 14px;
+    padding: 22px 26px;
+    border-radius: 20px;
+    background: #d9d0fa;
+}
+
+.star-banner span {
+    font-size: 56px;
+}
+
+.shop {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+}
+
+.shop-item {
+    padding: 16px 10px;
+    border-radius: 14px;
+    background: #f5f2ff;
+    text-align: center;
+}
+
+.shop-item span {
+    display: block;
+    font-size: 40px;
+}
+
+.shop-item strong,
+.shop-item small {
+    display: block;
+    margin-bottom: 8px;
+}
+
+.shop-item button {
+    padding: 9px;
+    font-size: 15px;
+}
+
+@media (max-width: 800px) {
+    .shop {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+
+.my-reward {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: #f5f2ff;
+}
+
+.reward-given {
+    color: #2fa36b;
+    font-weight: bold;
+}
+
+.reward-waiting {
+    color: #7d5bd6;
+    font-size: 14px;
+}

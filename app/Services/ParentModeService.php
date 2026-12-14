@@ -126,24 +126,24 @@ class ParentModeService
 
     private function activityQuery(Child $child)
     {
-        return DB::table('activities')
-            ->join('routines', 'routines.routine_id', '=', 'activities.routine_id')
-            ->where('activities.child_id', $child->child_id)
-            ->select('activities.*', 'routines.routine_date');
+        return DB::table('routine_activity')
+            ->join('daily_routine', 'daily_routine.RoutineID', '=', 'routine_activity.routine_id')
+            ->where('routine_activity.child_id', $child->child_id)
+            ->select('routine_activity.*', 'daily_routine.RoutineDate');
     }
 
     public function activities(Child $child, string $date): Collection
     {
         return $this->activityQuery($child)
-            ->where('routines.routine_date', $date)
-            ->orderBy('activities.sort_order')
-            ->orderBy('activities.activity_id')
+            ->where('daily_routine.RoutineDate', $date)
+            ->orderBy('routine_activity.ActivitySequence')
+            ->orderBy('routine_activity.ActivityID')
             ->get();
     }
 
     public function findActivity(Child $child, int $activityId): ?object
     {
-        return $this->activityQuery($child)->where('activities.activity_id', $activityId)->first();
+        return $this->activityQuery($child)->where('routine_activity.ActivityID', $activityId)->first();
     }
 
     // Counts the activities by status between two dates.
@@ -156,8 +156,8 @@ class ParentModeService
         }
 
         $statuses = $this->activityQuery($child)
-            ->whereBetween('routines.routine_date', [$from, $to])
-            ->pluck('activities.status');
+            ->whereBetween('daily_routine.RoutineDate', [$from, $to])
+            ->pluck('routine_activity.status');
 
         foreach ($statuses as $status) {
             $count['total']++;
@@ -173,22 +173,22 @@ class ParentModeService
 
     private function routineFor(Child $child, string $date, int $createdBy): int
     {
-        $routine = DB::table('routines')
+        $routine = DB::table('daily_routine')
             ->where('child_id', $child->child_id)
-            ->where('routine_date', $date)
-            ->orderBy('routine_id')
+            ->where('RoutineDate', $date)
+            ->orderBy('RoutineID')
             ->first();
 
         if ($routine) {
-            return $routine->routine_id;
+            return $routine->RoutineID;
         }
 
-        return DB::table('routines')->insertGetId([
+        return DB::table('daily_routine')->insertGetId([
             'child_id' => $child->child_id,
             'created_by_user_id' => $createdBy,
-            'routine_name' => 'Daily Routine',
-            'routine_date' => $date,
-            'created_at' => now(),
+            'RoutineName' => 'Daily Routine',
+            'RoutineDate' => $date,
+            'CreatedDateTime' => now(),
             'updated_at' => now(),
         ]);
     }
@@ -196,17 +196,17 @@ class ParentModeService
     public function addActivity(Child $child, int $createdBy, array $data, string $date): int
     {
         $routineId = $this->routineFor($child, $date, $createdBy);
-        $order = (int) DB::table('activities')->where('routine_id', $routineId)->max('sort_order') + 1;
+        $order = (int) DB::table('routine_activity')->where('routine_id', $routineId)->max('ActivitySequence') + 1;
 
-        return DB::table('activities')->insertGetId([
+        return DB::table('routine_activity')->insertGetId([
             'routine_id' => $routineId,
             'child_id' => $child->child_id,
-            'activity_name' => $data['name'],
-            'start_time' => $data['time'],
+            'ActivityName' => $data['name'],
+            'ScheduledTime' => $data['time'],
             'duration' => $data['duration'],
             'icon' => $data['icon'],
             'instructions' => $data['instructions'] !== '' ? $data['instructions'] : null,
-            'sort_order' => $order,
+            'ActivitySequence' => $order,
             'status' => 'Not Started',
             'created_at' => now(),
             'updated_at' => now(),
@@ -215,9 +215,9 @@ class ParentModeService
 
     public function deleteActivity(Child $child, int $activityId): void
     {
-        DB::table('activities')
+        DB::table('routine_activity')
             ->where('child_id', $child->child_id)
-            ->where('activity_id', $activityId)
+            ->where('ActivityID', $activityId)
             ->delete();
     }
 
@@ -226,10 +226,10 @@ class ParentModeService
     {
         DB::transaction(function () use ($child, $ids) {
             foreach (array_values($ids) as $position => $id) {
-                DB::table('activities')
+                DB::table('routine_activity')
                     ->where('child_id', $child->child_id)
-                    ->where('activity_id', (int) $id)
-                    ->update(['sort_order' => $position + 1, 'updated_at' => now()]);
+                    ->where('ActivityID', (int) $id)
+                    ->update(['ActivitySequence' => $position + 1, 'updated_at' => now()]);
             }
         });
     }
@@ -239,19 +239,19 @@ class ParentModeService
     // All requests for this parent's children, newest first.
     public function requests(User $parent): Collection
     {
-        return DB::table('change_requests')
-            ->join('children', 'children.child_id', '=', 'change_requests.child_id')
-            ->leftJoin('activities', 'activities.activity_id', '=', 'change_requests.activity_id')
+        return DB::table('activity_requests')
+            ->join('children', 'children.child_id', '=', 'activity_requests.child_id')
+            ->leftJoin('routine_activity', 'routine_activity.ActivityID', '=', 'activity_requests.activity_id')
             ->where('children.parent_id', $parent->user_id)
-            ->orderByDesc('change_requests.request_date')
-            ->orderByDesc('change_requests.request_id')
-            ->select('change_requests.*', 'children.child_name', 'activities.activity_name')
+            ->orderByDesc('activity_requests.RequestDateTime')
+            ->orderByDesc('activity_requests.RequestID')
+            ->select('activity_requests.*', 'children.child_name', 'routine_activity.ActivityName')
             ->get();
     }
 
     public static function isPending(object $request): bool
     {
-        return in_array($request->request_status, ['Pending', 'New'], true);
+        return in_array($request->RequestStatus, ['Pending', 'New'], true);
     }
 
     public function countPending(User $parent): int
@@ -263,13 +263,16 @@ class ParentModeService
     public static function requestText(object $request): string
     {
         $name = $request->child_name;
-        $activity = $request->activity_name ?? 'an activity';
+        $activity = $request->ActivityName ?? 'an activity';
 
-        if ($request->request_type === 'Change Activity') {
-            return $name . ' wants to do a different activity (' . strtolower((string) $request->request_value) . ').';
+        if ($request->RequestType === 'Change Activity') {
+            return $name . ' wants to do a different activity (' . strtolower((string) $request->RequestDescription) . ').';
         }
-        if ($request->request_type === 'Give Up') {
+        if ($request->RequestType === 'Give Up') {
             return $name . ' feels tired and wants a break. ' . $activity . ' was skipped.';
+        }
+        if ($request->RequestType === 'Reward') {
+            return $name . ' redeemed a reward: ' . $request->RequestDescription . '. Please give it to your child.';
         }
 
         return $name . ' needs help with ' . strtolower($activity) . '.';
@@ -280,6 +283,7 @@ class ParentModeService
         return match ($type) {
             'Change Activity' => '🍀',
             'Give Up' => '😴',
+            'Reward' => '🎁',
             default => '🆘',
         };
     }
@@ -289,6 +293,7 @@ class ParentModeService
         return match ($type) {
             'Change Activity' => 'purple',
             'Give Up' => 'yellow',
+            'Reward' => 'green',
             default => 'red',
         };
     }
@@ -296,30 +301,39 @@ class ParentModeService
     // $decision is "approve", "dismiss" or "seen"
     public function reviewRequest(User $parent, int $requestId, string $decision): void
     {
-        $request = $this->requests($parent)->firstWhere('request_id', $requestId);
+        $request = $this->requests($parent)->firstWhere('RequestID', $requestId);
 
         if (!$request) {
             return;
         }
 
         DB::transaction(function () use ($parent, $request, $decision) {
+            $isReward = $request->RequestType === 'Reward';
+
             $status = match ($decision) {
                 'approve' => 'Approved',
                 'dismiss' => 'Dismissed',
-                default => 'Seen',
+                default => $isReward ? 'Given' : 'Seen',
             };
 
-            DB::table('change_requests')->where('request_id', $request->request_id)->update([
-                'request_status' => $status,
+            DB::table('activity_requests')->where('RequestID', $request->RequestID)->update([
+                'RequestStatus' => $status,
                 'responded_by_user_id' => $parent->user_id,
-                'updated_at' => now(),
+                'DecisionDateTime' => now(),
             ]);
+
+            // The parent gave the reward: it becomes a task of today
+            if ($isReward && $decision === 'seen') {
+                $this->giveRewardTask($parent, $request);
+
+                return;
+            }
 
             if ($decision !== 'approve' || !$request->activity_id) {
                 return;
             }
 
-            $old = DB::table('activities')->where('activity_id', $request->activity_id)->first();
+            $old = DB::table('routine_activity')->where('ActivityID', $request->activity_id)->first();
 
             if (!$old) {
                 return;
@@ -327,27 +341,73 @@ class ParentModeService
 
             // The new activity takes the place of the old one.
             // The old one moves to the end of the list.
-            $last = (int) DB::table('activities')->where('routine_id', $old->routine_id)->max('sort_order');
+            $last = (int) DB::table('routine_activity')->where('routine_id', $old->routine_id)->max('ActivitySequence');
 
-            DB::table('activities')->insert([
+            DB::table('routine_activity')->insert([
                 'routine_id' => $old->routine_id,
                 'child_id' => $old->child_id,
-                'activity_name' => (string) $request->request_value,
-                'start_time' => now()->format('H:i'),
+                'ActivityName' => (string) $request->RequestDescription,
+                'ScheduledTime' => now()->format('H:i'),
                 'duration' => 15,
-                'icon' => self::CHANGE_OPTIONS[$request->request_value] ?? '⭐',
-                'sort_order' => $old->sort_order,
+                'icon' => self::CHANGE_OPTIONS[$request->RequestDescription] ?? '⭐',
+                'ActivitySequence' => $old->ActivitySequence,
                 'status' => 'Not Started',
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
 
-            DB::table('activities')->where('activity_id', $old->activity_id)->update([
-                'sort_order' => $last + 1,
+            DB::table('routine_activity')->where('ActivityID', $old->ActivityID)->update([
+                'ActivitySequence' => $last + 1,
                 'status' => 'Not Started',
                 'started_at' => null,
                 'updated_at' => now(),
             ]);
         });
+    }
+
+    // The reward becomes a task at the end of today's list, so the child can enjoy it.
+    // It does not give another star (a "Star" row with 0 stars is saved for it).
+    private function giveRewardTask(User $parent, object $request): void
+    {
+        $child = Child::where('child_id', $request->child_id)->first();
+
+        if (!$child) {
+            return;
+        }
+
+        $icon = '🎁';
+        foreach (ChildModeService::REWARDS as $reward) {
+            if ($reward[0] === $request->RequestDescription) {
+                $icon = $reward[1];
+            }
+        }
+
+        $today = today()->toDateString();
+        $routineId = $this->routineFor($child, $today, $parent->user_id);
+        $order = (int) DB::table('routine_activity')->where('routine_id', $routineId)->max('ActivitySequence') + 1;
+
+        $activityId = DB::table('routine_activity')->insertGetId([
+            'routine_id' => $routineId,
+            'child_id' => $child->child_id,
+            'ActivityName' => (string) $request->RequestDescription,
+            'ScheduledTime' => now()->format('H:i'),
+            'duration' => 15,
+            'icon' => $icon,
+            'instructions' => 'This is your reward. Enjoy it!',
+            'ActivitySequence' => $order,
+            'status' => 'Not Started',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('reward')->insert([
+            'child_id' => $child->child_id,
+            'activity_id' => $activityId,
+            'reward_type' => 'Star',
+            'StarAwarded' => 0,
+            'RewardDateTime' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
     }
 }

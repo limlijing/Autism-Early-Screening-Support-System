@@ -1,0 +1,22 @@
+/* child_done.css */
+
+.done-page {
+    padding: 30px 0;
+    text-align: center;
+}
+
+.done-page p {
+    margin-bottom: 14px;
+}
+
+.chick {
+    width: 230px;
+    height: 230px;
+    margin: 0 auto 14px auto;
+    border-radius: 50%;
+    background: #efe8fd;
+    font-size: 110px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}

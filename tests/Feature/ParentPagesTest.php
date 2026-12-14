@@ -37,14 +37,14 @@ class ParentPagesTest extends TestCase
             'parent_id' => $user->user_id, 'mykad_number' => '210101011234',
             'child_name' => 'Aiman', 'date_of_birth' => '2021-01-01', 'gender' => 'Male',
         ]);
-        $routine = DB::table('routines')->insertGetId([
+        $routine = DB::table('daily_routine')->insertGetId([
             'child_id' => $child->child_id, 'created_by_user_id' => $user->user_id,
-            'routine_date' => today()->toDateString(),
+            'RoutineDate' => today()->toDateString(),
         ]);
         foreach (['Completed', 'Not Started', 'Completed'] as $status) {
-            DB::table('activities')->insert([
+            DB::table('routine_activity')->insert([
                 'routine_id' => $routine, 'child_id' => $child->child_id,
-                'activity_name' => 'Task', 'start_time' => '07:00', 'status' => $status,
+                'ActivityName' => 'Task', 'ScheduledTime' => '07:00', 'status' => $status,
             ]);
         }
 

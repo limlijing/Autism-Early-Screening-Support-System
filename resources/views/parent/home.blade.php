@@ -15,9 +15,15 @@
 
 <div class="link-list">
     <!-- M-CHAT-R screening is not finished yet -->
-    <a href="#">
+    <a href="{{ route('parent.screening.start') }}">
         <span class="link-icon">📝</span>
         <span class="link-text"><strong>M-CHAT-R Screening</strong><small>Start or review an early screening</small></span>
+        <span>›</span>
+    </a>
+
+    <a href="{{ route('parent.report') }}">
+        <span class="link-icon">📊</span>
+        <span class="link-text"><strong>Screening Report</strong><small>View your child's screening history and reports</small></span>
         <span>›</span>
     </a>
 

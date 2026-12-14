@@ -1,0 +1,84 @@
+/* child_home.css */
+
+.hello {
+    margin-bottom: 14px;
+    font-size: 34px;
+}
+
+.now-next {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 14px;
+}
+
+.now-card,
+.next-card {
+    position: relative;
+    padding: 24px 12px 18px 12px;
+    border-radius: 20px;
+    background: #ffffff;
+    text-align: center;
+}
+
+.now-card {
+    border: 3px solid #2fa36b;
+}
+
+.next-card {
+    border: 3px solid #7d5bd6;
+}
+
+/* the whole NOW card is a button */
+.now-card form {
+    margin: -24px -12px -18px -12px;
+}
+
+.now-card button {
+    width: 100%;
+    padding: 24px 12px 18px 12px;
+    border: none;
+    border-radius: 18px;
+    background: none;
+    color: #1b2d52;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 17px;
+    cursor: pointer;
+}
+
+.tag {
+    position: absolute;
+    top: -1px;
+    left: -1px;
+    padding: 4px 12px;
+    border-radius: 14px 0 14px 0;
+    color: #ffffff;
+    font-size: 12px;
+    font-style: normal;
+    font-weight: bold;
+}
+
+.now-card .tag {
+    background: #2fa36b;
+}
+
+.next-card .tag {
+    background: #7d5bd6;
+}
+
+.now-card strong,
+.next-card strong {
+    display: block;
+    font-size: 20px;
+}
+
+.mascot {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: #e5defa;
+}
+
+.mascot span {
+    font-size: 40px;
+}

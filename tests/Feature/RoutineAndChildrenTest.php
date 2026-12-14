@@ -45,7 +45,7 @@ class RoutineAndChildrenTest extends TestCase
             'duration' => 10, 'icon' => '🪥', 'instructions' => '',
         ]);
 
-        return (int) DB::table('activities')->where('activity_name', $name)->value('activity_id');
+        return (int) DB::table('routine_activity')->where('ActivityName', $name)->value('ActivityID');
     }
 
     // ------------------------------------------------------------- children
@@ -123,7 +123,7 @@ class RoutineAndChildrenTest extends TestCase
         $this->actingAs($this->user)->post(route('parent.children.action'), ['action' => 'delete', 'id' => $aiman->child_id])
             ->assertSessionHas('message', 'Child profile removed.');
         $this->assertDatabaseMissing('children', ['child_id' => $aiman->child_id]);
-        $this->assertDatabaseCount('activities', 0);
+        $this->assertDatabaseCount('routine_activity', 0);
     }
 
     public function test_parents_cannot_touch_other_parents_children(): void
@@ -163,7 +163,7 @@ class RoutineAndChildrenTest extends TestCase
         $this->actingAs($this->user)->post(route('parent.routine.customise.save'), [
             'action' => 'delete', 'd' => today()->toDateString(), 'id' => $wake,
         ])->assertSessionHas('message', 'Activity removed.');
-        $this->assertDatabaseMissing('activities', ['activity_id' => $wake]);
+        $this->assertDatabaseMissing('routine_activity', ['ActivityID' => $wake]);
     }
 
     public function test_progress_counts(): void
@@ -172,8 +172,8 @@ class RoutineAndChildrenTest extends TestCase
         $a = $this->addActivity('A');
         $b = $this->addActivity('B');
         $this->addActivity('C');
-        DB::table('activities')->where('activity_id', $a)->update(['status' => 'Completed']);
-        DB::table('activities')->where('activity_id', $b)->update(['status' => 'Skipped']);
+        DB::table('routine_activity')->where('ActivityID', $a)->update(['status' => 'Completed']);
+        DB::table('routine_activity')->where('ActivityID', $b)->update(['status' => 'Skipped']);
 
         $this->actingAs($this->user)->get(route('parent.routine.progress'))
             ->assertSee('Aiman · Today', false)->assertSee('33%')->assertSee('1 / 3 completed');
@@ -187,11 +187,11 @@ class RoutineAndChildrenTest extends TestCase
         $brush = $this->addActivity('Brush teeth');
         $this->addActivity('Breakfast');
 
-        DB::table('change_requests')->insert([
-            ['child_id' => $child->child_id, 'activity_id' => $brush, 'request_type' => 'Help', 'request_value' => '', 'request_status' => 'New', 'request_date' => now()],
-            ['child_id' => $child->child_id, 'activity_id' => $brush, 'request_type' => 'Change Activity', 'request_value' => 'Drawing', 'request_status' => 'Pending', 'request_date' => now()],
+        DB::table('activity_requests')->insert([
+            ['child_id' => $child->child_id, 'activity_id' => $brush, 'RequestType' => 'Help', 'RequestDescription' => '', 'RequestStatus' => 'New', 'RequestDateTime' => now()],
+            ['child_id' => $child->child_id, 'activity_id' => $brush, 'RequestType' => 'Change Activity', 'RequestDescription' => 'Drawing', 'RequestStatus' => 'Pending', 'RequestDateTime' => now()],
         ]);
-        [$help, $change] = DB::table('change_requests')->orderBy('request_id')->pluck('request_id');
+        [$help, $change] = DB::table('activity_requests')->orderBy('RequestID')->pluck('RequestID');
 
         $this->actingAs($this->user)->get(route('parent.routine'))->assertSee('2 waiting for your answer');
         $this->actingAs($this->user)->get(route('parent.routine.requests'))

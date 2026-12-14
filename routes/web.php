@@ -3,19 +3,29 @@
 use App\Http\Controllers\AdminAuthController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ChildrenController;
+use App\Http\Controllers\ChildModeController;
 use App\Http\Controllers\EmailVerificationController;
+<<<<<<< HEAD
 use App\Http\Controllers\OkuController;
+=======
+use App\Http\Controllers\NgoController;
+>>>>>>> origin/main
 use App\Http\Controllers\ParentController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\RoutineController;
+use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\ScreeningController;
 use Illuminate\Support\Facades\Route;
+
+
 
 /*
 |--------------------------------------------------------------------------
 | Entry point
 |--------------------------------------------------------------------------
 */
-Route::get('/', fn () => redirect()->route('choose-mode'));
+
+Route::get('/', fn() => redirect()->route('choose-mode'));
 Route::get('/choose-mode', [AuthController::class, 'showChooseMode'])->name('choose-mode');
 
 /*
@@ -69,8 +79,22 @@ Route::middleware(['auth', 'role:parent'])->prefix('parent')->group(function () 
     Route::post('/profile', [ParentController::class, 'updateProfile'])->name('parent.profile.update');
     Route::get('/mode', [ParentController::class, 'chooseMode'])->name('parent.mode');
 
-    // TODO: Routine module — Child Mode (routine/child/*.php) is not migrated yet.
-    Route::get('/child-mode', [ParentController::class, 'childMode'])->name('parent.child-mode');
+    Route::get('/child-mode', [ChildModeController::class, 'home'])->name('parent.child-mode');
+    Route::prefix('child-mode')->name('child.')->group(function () {
+        Route::post('/start', [ChildModeController::class, 'start'])->name('start');
+        Route::get('/task', [ChildModeController::class, 'task'])->name('task');
+        Route::post('/task/done', [ChildModeController::class, 'finish'])->name('finish');
+        Route::get('/done', [ChildModeController::class, 'done'])->name('done');
+        Route::get('/break', [ChildModeController::class, 'breakPage'])->name('break');
+        Route::post('/break/giveup', [ChildModeController::class, 'giveUp'])->name('giveup');
+        Route::get('/change', [ChildModeController::class, 'changePage'])->name('change');
+        Route::post('/change', [ChildModeController::class, 'storeChange'])->name('change.store');
+        Route::get('/help', [ChildModeController::class, 'help'])->name('help');
+        Route::post('/help', [ChildModeController::class, 'sendHelp'])->name('help.send');
+        Route::get('/tasks', [ChildModeController::class, 'tasks'])->name('tasks');
+        Route::get('/rewards', [ChildModeController::class, 'rewards'])->name('rewards');
+        Route::post('/rewards', [ChildModeController::class, 'redeem'])->name('rewards.redeem');
+    });
 
     // Daily Routine (was routine/parent/routine.php, daily.php, customise.php, add_activity.php, requests.php, progress.php)
     Route::get('/routine', [RoutineController::class, 'index'])->name('parent.routine');
@@ -91,13 +115,51 @@ Route::middleware(['auth', 'role:parent'])->prefix('parent')->group(function () 
     Route::get('/children/{child}/edit', [ChildrenController::class, 'edit'])->whereNumber('child')->name('parent.children.edit');
     Route::post('/children/{child}/edit', [ChildrenController::class, 'update'])->whereNumber('child')->name('parent.children.update');
 
+<<<<<<< HEAD
     // BPPOKU form, Bahagian A: Biodata Pemohon (one per child; add and edit use the same page)
     Route::get('/oku', [OkuController::class, 'index'])->name('parent.oku');
     Route::get('/oku/{child}', [OkuController::class, 'edit'])->whereNumber('child')->name('parent.oku.edit');
     Route::post('/oku/{child}', [OkuController::class, 'save'])->whereNumber('child')->name('parent.oku.save');
+=======
+    // M-CHAT-R Screening
+    Route::get('/screening', [ScreeningController::class, 'start'])->name('parent.screening.start');
+    Route::get('/screening/question/{step}', [ScreeningController::class, 'question'])->whereNumber('step')->name('parent.screening.question');
+    Route::post('/screening/question/{step}', [ScreeningController::class, 'answer'])->whereNumber('step')->name('parent.screening.answer');
+    Route::get('/screening/result/{record}', [ScreeningController::class, 'result'])->whereNumber('record')->name('parent.screening.result');
+
+    // Parent Notifications
+    Route::get('/notifications', [NotificationController::class, 'parentIndex'])->name('parent.notifications');
+    Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead'])->whereNumber('notification')->name('parent.notifications.read');
+    Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('parent.notifications.read-all');
+    Route::delete('/notifications/{notification}', [NotificationController::class, 'destroy'])->whereNumber('notification')->name('parent.notifications.destroy');
+    Route::get('/report', [NgoController::class, 'parentReport'])->name('parent.report');
+>>>>>>> origin/main
 });
 
+// Admin pages (was routine/admin/*.php)
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     // TODO: replace with the NGO module (currently ngo_analysed/) once it is migrated.
-    Route::view('/dashboard', 'placeholder', ['title' => 'NGO Administrator Dashboard'])->name('admin.dashboard');
+
+    // Admin Notifications
+    Route::get('/notifications', [NotificationController::class, 'adminIndex'])->name('admin.notifications');
+    Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead'])->whereNumber('notification')->name('admin.notifications.read');
+    Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('admin.notifications.read-all');
+
+    Route::get('/dashboard', [NgoController::class, 'dashboard'])->name('admin.dashboard');
+    Route::get('/accounts', [NgoController::class, 'accounts'])->name('admin.accounts');
+    Route::get('/accounts/view', [NgoController::class, 'accountView'])->name('admin.accounts.view');
+    Route::get('/records', [NgoController::class, 'records'])->name('admin.records');
+    Route::get('/history', [NgoController::class, 'history'])->name('admin.history');
+
+    Route::get('/notes', [NgoController::class, 'notes'])->name('admin.notes');
+    Route::post('/notes', [NgoController::class, 'notesAction'])->name('admin.notes.action');
+
+    Route::get('/questions', [NgoController::class, 'questions'])->name('admin.questions');
+    Route::post('/questions', [NgoController::class, 'questionsAction'])->name('admin.questions.action');
+    Route::match(['get', 'post'], '/questions/form', [NgoController::class, 'questionForm'])->name('admin.questions.form');
+
+    Route::get('/report', [NgoController::class, 'report'])->name('admin.report');
+    Route::post('/report', [NgoController::class, 'reportAction'])->name('admin.report.action');
+    Route::get('/report/view', [NgoController::class, 'reportView'])->name('admin.report.view');
+    Route::get('/report/export', [NgoController::class, 'reportExport'])->name('admin.report.export');
 });

@@ -44,12 +44,12 @@ class ParentController extends Controller
 
         $today = ['total' => 0, 'Completed' => 0];
 
-        if ($child && Schema::hasTable('activities') && Schema::hasTable('routines')) {
-            $statuses = DB::table('activities')
-                ->join('routines', 'routines.routine_id', '=', 'activities.routine_id')
-                ->where('activities.child_id', $child->child_id)
-                ->whereDate('routines.routine_date', today())
-                ->pluck('activities.status');
+        if ($child && Schema::hasTable('routine_activity') && Schema::hasTable('daily_routine')) {
+            $statuses = DB::table('routine_activity')
+                ->join('daily_routine', 'daily_routine.RoutineID', '=', 'routine_activity.routine_id')
+                ->where('routine_activity.child_id', $child->child_id)
+                ->whereDate('daily_routine.RoutineDate', today())
+                ->pluck('routine_activity.status');
 
             $today['total'] = $statuses->count();
             $today['Completed'] = $statuses->filter(fn ($status) => $status === 'Completed')->count();
@@ -134,11 +134,6 @@ class ParentController extends Controller
     public function chooseMode(Request $request)
     {
         return view('parent.mode', ['child' => $this->firstChild($request)]);
-    }
-
-    public function childMode(Request $request)
-    {
-        return view('parent.child-mode', ['child' => $this->firstChild($request)]);
     }
 
     // The active child chosen in My Children (or the first child).
