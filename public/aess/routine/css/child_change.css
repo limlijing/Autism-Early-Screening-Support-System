@@ -1,5 +1,3 @@
-/* child_change.css */
-
 .pick-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
