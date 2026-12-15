@@ -17,19 +17,19 @@ class ScreeningSeeder extends Seeder
                 'risk_label' => 'Low Risk',
                 'min_score' => 0,
                 'max_score' => 2,
-                'recommendations' => 'Risiko rendah untuk Gangguan Spektrum Autisme (ASD). Teruskan pemantauan perkembangan rutin anak anda.',
+                'recommendations' => 'Low risk for Autism Spectrum Disorder (ASD). Continue routine monitoring of your child development.',
             ],
             [
                 'risk_label' => 'Moderate Risk',
                 'min_score' => 3,
                 'max_score' => 7,
-                'recommendations' => 'Risiko sederhana. Disarankan menjalani temuduga susulan M-CHAT-R/F dan berbincang dengan doktor atau pakar perkembangan kanak-kanak.',
+                'recommendations' => ' Moderate risk. A follow-up M-CHAT-R/F interview is recommended, and you should discuss the results with a doctor or a child development specialist.',
             ],
             [
                 'risk_label' => 'High Risk',
                 'min_score' => 8,
                 'max_score' => 20,
-                'recommendations' => 'Risiko tinggi. Sila rujuk anak anda segera kepada pakar pediatrik atau klinik perkembangan kanak-kanak untuk penilaian diagnostik lanjut.',
+                'recommendations' => 'High risk. Please refer your child immediately to a paediatrician or a child development clinic for further diagnostic evaluation.',
             ],
         ];
 
