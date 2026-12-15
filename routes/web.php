@@ -70,7 +70,7 @@ Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->n
 Route::middleware(['auth', 'role:parent'])->prefix('parent')->group(function () {
     Route::get('/welcome', [AuthController::class, 'showWelcome'])->name('parent.welcome');
 
-    // Parent Mode pages (moved from routine/parent/*.php)
+    // Parent Mode pages
     Route::get('/home', [ParentController::class, 'home'])->name('parent.home');
     Route::get('/profile', [ParentController::class, 'profile'])->name('parent.profile');
     Route::post('/profile', [ParentController::class, 'updateProfile'])->name('parent.profile.update');

@@ -9,9 +9,9 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
-/**
- * Daily Routine pages of Parent Mode (was routine/parent/routine.php, daily.php,
- * customise.php, add_activity.php, requests.php, progress.php).
+/*
+Daily Routine pages of Parent Mode (was routine/parent/routine.php, daily.php,
+customise.php, add_activity.php, requests.php, progress.php).
  */
 class RoutineController extends Controller
 {

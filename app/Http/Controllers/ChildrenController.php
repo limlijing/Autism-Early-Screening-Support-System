@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Validation\Rule;
 
 /**
- * My Children pages of Parent Mode (was routine/parent/children.php and child_form.php).
+ * My Children pages of Parent Mode 
  */
 class ChildrenController extends Controller
 {

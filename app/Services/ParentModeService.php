@@ -9,9 +9,8 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\HtmlString;
 
-/**
- * Database version of routine/includes/functions.php for Parent Mode.
- * (The old file kept everything in $_SESSION as demo data.)
+/*
+ Database version of routine/includes/functions.php for Parent Mode.
  */
 class ParentModeService
 {
