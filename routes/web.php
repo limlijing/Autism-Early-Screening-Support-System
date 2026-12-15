@@ -142,7 +142,8 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     // Admin Notifications
     Route::get('/notifications', [NotificationController::class, 'adminIndex'])->name('admin.notifications');
     Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead'])->whereNumber('notification')->name('admin.notifications.read');
-    Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('admin.notifications.read-all');
+    Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('admin.notifications.readAll');
+    Route::delete('/notifications/{notification}', [NotificationController::class, 'destroy'])->whereNumber('notification')->name('admin.notifications.destroy');
 
     Route::get('/dashboard', [NgoController::class, 'dashboard'])->name('admin.dashboard');
     Route::get('/accounts', [NgoController::class, 'accounts'])->name('admin.accounts');

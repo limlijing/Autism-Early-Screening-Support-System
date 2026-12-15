@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\SystemNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class NotificationController extends Controller
@@ -26,23 +27,42 @@ class NotificationController extends Controller
     public function adminIndex(Request $request): View
     {
         $user = $request->user();
-        $filter = $request->query('filter') === 'unread' ? 'unread' : 'all';
 
-        $unreadCount = SystemNotification::where('user_id', $user->user_id)
-            ->whereNull('read_at')
-            ->count();
-
-        $query = SystemNotification::where('user_id', $user->user_id)
+        $notifications = SystemNotification::where('user_id', $user->user_id)
             ->orderByDesc('created_at')
-            ->orderByDesc('notification_id');
+            ->orderByDesc('notification_id')
+            ->get()
+            ->map(function ($n) {
+                $meta = is_array($n->data) ? $n->data : (json_decode($n->data ?? '{}', true) ?: []);
+                $childId = $meta['child_id'] ?? null;
+                $screeningId = $meta['screening_id'] ?? null;
+                $childName = null;
 
-        if ($filter === 'unread') {
-            $query->whereNull('read_at');
-        }
+                if ($childId) {
+                    $child = DB::table('children')->where('child_id', $childId)->first();
+                    $childName = $child->child_name ?? null;
 
-        $notifications = $query->get();
+                    if (!$screeningId) {
+                        $recordQuery = DB::table('screening_records')->where('child_id', $childId);
+                        if (isset($meta['score'])) {
+                            $recordQuery->where('total_score', $meta['score']);
+                        }
+                        $record = $recordQuery->orderByDesc('screening_id')->first();
+                        $screeningId = $record->screening_id ?? null;
+                    }
+                }
 
-        return view('notifications.admin', compact('notifications', 'unreadCount', 'filter'));
+                $n->child_id = $childId;
+                $n->child_name = $childName;
+                $n->screening_id = $screeningId;
+                $n->risk_level = $meta['risk_level'] ?? null;
+                $n->score = $meta['score'] ?? null;
+                return $n;
+            });
+
+        $unreadCount = $notifications->whereNull('read_at')->count();
+
+        return view('notifications.admin', compact('notifications', 'unreadCount'));
     }
 
     public function markRead(Request $request, SystemNotification $notification): RedirectResponse
