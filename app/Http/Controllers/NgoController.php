@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ParentProfile;
 use App\Services\NgoRepository;
+use App\Services\ParentNotificationService;
 use Illuminate\Http\Request;
 
 class NgoController extends Controller
@@ -391,10 +393,30 @@ class NgoController extends Controller
             }
 
             try {
-                $this->repo->addNote($this->adminUsername(), $info['CPemail'], $screeningId, $message);
+                $noteId = $this->repo->addNote($this->adminUsername(), $info['CPemail'], $screeningId, $message);
+
+                $parentProfile = ParentProfile::where('Pemail', $info['CPemail'])->first();
+                $emailSent = false;
+                if ($parentProfile) {
+                    $notifMsg = "New NGO Recommendation Note for {$info['Cname']}: {$message}";
+                    $emailSent = app(ParentNotificationService::class)->notifyParent(
+                        recipient: $parentProfile,
+                        message: $notifMsg,
+                        subject: "AESS Recommendation Note for {$info['Cname']}",
+                        actionUrl: route('parent.report', ['screening_id' => $screeningId]),
+                        actionLabel: 'View Screening Report',
+                    );
+                }
+
+                if (!$emailSent) {
+                    $this->repo->updateNoteStatus($noteId, 'Failed');
+                }
+
                 return redirect()
                     ->route('admin.notes')
-                    ->with('success', 'Recommendation note sent to the parent of ' . $info['Cname'] . '.');
+                    ->with('success', $emailSent
+                        ? 'Recommendation note sent and emailed to the parent of ' . $info['Cname'] . '.'
+                        : 'Recommendation note saved for ' . $info['Cname'] . ', but email delivery failed.');
             } catch (\Throwable $ex) {
                 return redirect()
                     ->route('admin.notes', ['screening_id' => $screeningId])

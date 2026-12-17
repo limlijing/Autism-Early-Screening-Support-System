@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Mail\ParentNotificationMail;
 use App\Models\Administrator;
 use App\Models\Child;
 use App\Models\ParentProfile;
@@ -10,6 +11,7 @@ use App\Models\User;
 use Database\Seeders\ScreeningSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 /**
@@ -55,6 +57,7 @@ class ScreeningAndNgoTest extends TestCase
 
     public function test_full_mchatr_screening_notifications_notes_and_ngo_dashboard(): void
     {
+        Mail::fake();
         $this->assertDatabaseCount('Screening_Question', 20);
 
         $this->actingAs($this->parent)->get(route('parent.screening.start'))->assertOk()->assertSee('Adam');
@@ -80,9 +83,11 @@ class ScreeningAndNgoTest extends TestCase
         $this->assertDatabaseCount('Screening_Answer', 20);
         $this->assertDatabaseHas('Screening_Answer', ['AnswerNote' => 'Rarely looks when pointing']);
 
-        // Both Parent and NGO Administrator received a Notification
+        // Both Parent and NGO Administrator received a Notification, and Parent received an email
         $this->assertDatabaseHas('Notification', ['UserID' => $this->parent->UserID]);
         $this->assertDatabaseHas('Notification', ['UserID' => $this->admin->UserID]);
+        Mail::assertSent(ParentNotificationMail::class, fn ($mail) => $mail->hasTo('parent@example.com')
+            && str_contains($mail->notificationMessage, 'M-CHAT-R Screening'));
 
         // Result page & parent notifications page render cleanly
         $this->actingAs($this->parent)->get(route('parent.screening.result', $screening->ScreeningID))
@@ -110,6 +115,14 @@ class ScreeningAndNgoTest extends TestCase
             'ScreeningID' => $screening->ScreeningID,
             'DeliveryStatus' => 'Sent',
         ]);
+        Mail::assertSent(ParentNotificationMail::class, fn ($mail) => $mail->hasTo('parent@example.com')
+            && str_contains($mail->notificationMessage, 'Please schedule a developmental specialist consultation.'));
+
+        // Child Help request also saves a Notification and emails the Parent
+        $this->actingAs($this->parent)->get(route('parent.child-mode'))->assertOk();
+        $this->actingAs($this->parent)->post(route('child.help.send'))->assertRedirect();
+        Mail::assertSent(ParentNotificationMail::class, fn ($mail) => $mail->hasTo('parent@example.com')
+            && str_contains($mail->notificationMessage, 'needs urgent help'));
 
         // Parent views report -> marks Recommendation_Note as Read
         $this->actingAs($this->parent)->get(route('parent.report'))->assertOk()

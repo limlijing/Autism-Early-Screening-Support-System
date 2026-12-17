@@ -179,6 +179,26 @@ class ChildModeService
             'RequestDateTime' => now(),
             'DecisionDateTime' => null,
         ]);
+
+        // Also notify Parent (in-app Notification + Email to Parent.Pemail)
+        $parentProfile = $child->parentProfile;
+        if ($parentProfile) {
+            $activityName = $activity?->ActivityName ?? 'an activity';
+            $notifMessage = match ($type) {
+                'Change Activity' => "{$child->Cname} requested to change activity ({$activityName}) to {$value}.",
+                'Give Up' => "{$child->Cname} feels tired and skipped {$activityName}.",
+                'Reward' => "{$child->Cname} redeemed a reward: {$value}. Please give it to your child.",
+                default => "{$child->Cname} needs urgent help with {$activityName}.",
+            };
+
+            app(ParentNotificationService::class)->notifyParent(
+                recipient: $parentProfile,
+                message: $notifMessage,
+                subject: "AESS Child Alert: {$child->Cname} ({$type})",
+                actionUrl: route('parent.routine.requests'),
+                actionLabel: 'View Child Requests',
+            );
+        }
     }
 
     // ---------------------------------------------------------------- rewards

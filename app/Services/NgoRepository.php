@@ -549,7 +549,7 @@ class NgoRepository
         return $this->rows($sql, $params);
     }
 
-    public function addNote(int|string $admin, string $parentEmail, int $screeningId, string $message): void
+    public function addNote(int|string $admin, string $parentEmail, int $screeningId, string $message): int
     {
         $adminUsername = $this->resolveAdminUsername($admin);
 
@@ -565,6 +565,16 @@ class NgoRepository
                 ':msg'          => $message,
                 ':sent'         => now()->toDateTimeString(),
             ]
+        );
+
+        return (int) DB::getPdo()->lastInsertId();
+    }
+
+    public function updateNoteStatus(int $noteId, string $status): void
+    {
+        DB::update(
+            'UPDATE Recommendation_Note SET DeliveryStatus = :status WHERE NoteID = :id',
+            [':status' => $status, ':id' => $noteId]
         );
     }
 

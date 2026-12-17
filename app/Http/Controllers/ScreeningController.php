@@ -9,6 +9,7 @@ use App\Models\ScreeningRecord;
 use App\Models\ScreeningResult;
 use App\Models\SystemNotification;
 use App\Services\ParentModeService;
+use App\Services\ParentNotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -200,14 +201,7 @@ class ScreeningController extends Controller
 
             $message = "M-CHAT-R Screening ({$riskLabel}, Score: {$score}/{$questions->count()}) completed for {$child->Cname}.";
 
-            // Notify Parent
-            SystemNotification::create([
-                'UserID' => $parent->UserID,
-                'NotificationMessage' => $message,
-                'NotificationDate' => now(),
-            ]);
-
-            // Notify Administrators
+            // Notify Administrators (in-app)
             $adminUserIds = Administrator::pluck('UserID');
             foreach ($adminUserIds as $adminId) {
                 SystemNotification::create([
@@ -219,6 +213,16 @@ class ScreeningController extends Controller
 
             return $record;
         });
+
+        // Notify Parent (in-app Notification + Email to Parent.Pemail)
+        $parentMessage = "M-CHAT-R Screening ({$riskLabel}, Score: {$score}/{$questions->count()}) completed for {$child->Cname}.";
+        app(ParentNotificationService::class)->notifyParent(
+            recipient: $parent,
+            message: $parentMessage,
+            subject: "AESS Screening Result for {$child->Cname} ({$riskLabel})",
+            actionUrl: route('parent.screening.result', ['record' => $record->ScreeningID]),
+            actionLabel: 'View Screening Result',
+        );
 
         $request->session()->put('mchatr_saved_id', $record->ScreeningID);
 
