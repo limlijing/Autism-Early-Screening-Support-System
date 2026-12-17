@@ -15,7 +15,7 @@ class ScreeningSeeder extends Seeder
 
         if (!$adminUsername) {
             $adminUserId = DB::table('User')->insertGetId([
-                'Upassword' => Hash::make('admin1234'),
+                'Upassword' => Hash::make('12345678'),
             ]);
             $adminUsername = 'admin1';
             DB::table('NGO_Administrator')->insert([

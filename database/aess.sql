@@ -359,7 +359,7 @@ INSERT INTO `User` (`UserID`, `Upassword`) VALUES
 (1, '$2y$12$8U7zMTx.eBu16b20Ip2F6u0Ik8LF.S73rEH737j3roGCrNcqMJ21e'),
 (2, '$2y$10$5ymfaqLOVaIkZLlSLSNcLeHW15xHKg9zl7VNzEMHygG2VuDaRTl1e'),
 (3, '$2y$12$QtyehHBjRdiB2k09CjQmqeUyfsXWqKKwhpiVh7yq3Q6oJGBJLK9i6'),
-(6, '$2y$12$sktiuJlXGOFpCAlkCZwtq.lmijef1Grm84NBxUo7tCl0wzeo33ISe'),
+(6, '$2y$12$KREUcqyyKJ22vRiYX61ZluX09UVS35rVKdLuimYNdAHnfmi0orgb6'),
 (7, '$2y$12$T9phzgU/xRb3FJl5CpyJEu/AKCR9iN/M5Xid5PJu7q60xn.qgZvBW'),
 (8, '$2y$12$e96o8oRb/GGmCRTqYf49EeyTCwdzWnCaunHl2JdXDr58XODJVKnXe');
 
