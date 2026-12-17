@@ -68,7 +68,7 @@ class OkuController extends Controller
         $application = $this->oku->save($found, $parent, $data);
 
         return redirect()
-            ->route('parent.oku.edit', $found->child_id)
+            ->route('parent.oku.edit', $found->ChildID)
             ->with('message', $application->isCompleted()
                 ? 'BPPOKU form saved. All required information is complete.'
                 : 'BPPOKU form saved as a draft. You can come back and finish it later.');
@@ -83,7 +83,7 @@ class OkuController extends Controller
 
         return [
             // Maklumat Peribadi
-            'mykad_no' => ['nullable', 'digits:12', Rule::unique('children', 'mykad_number')->ignore($child->child_id, 'child_id')],
+            'mykad_no' => ['nullable', 'digits:12', Rule::unique('Child', 'CMykad')->ignore($child->ChildID, 'ChildID')],
             'army_no' => $text(20),
             'full_name' => ['required', 'string', 'max:150'],
             'marital_status' => $in(Oku::MARITAL),

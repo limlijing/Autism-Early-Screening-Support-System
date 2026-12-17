@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 /*
  * BPPOKU (Borang Permohonan Pendaftaran OKU, Pindaan 2019) - Bahagian A: Biodata Pemohon.
- * One application per child. The parent fills it in and can edit it later.
+ * References Child(ChildID) and Parent(Pemail).
  */
 return new class extends Migration
 {
@@ -18,8 +18,8 @@ return new class extends Migration
 
         Schema::create('oku_applications', function (Blueprint $table) {
             $table->increments('oku_application_id');
-            $table->unsignedInteger('child_id')->unique();
-            $table->unsignedInteger('parent_id')->index();
+            $table->unsignedInteger('ChildID')->unique();
+            $table->string('Pemail', 255)->index();
             $table->string('status', 20)->default('draft'); // draft | completed
 
             // ---- MAKLUMAT PERIBADI (the applicant = the child)
@@ -82,8 +82,8 @@ return new class extends Migration
 
             $table->timestamps();
 
-            $table->foreign('child_id')->references('child_id')->on('children')->cascadeOnDelete();
-            $table->foreign('parent_id')->references('user_id')->on('parents')->cascadeOnDelete();
+            $table->foreign('ChildID')->references('ChildID')->on('Child')->cascadeOnDelete();
+            $table->foreign('Pemail')->references('Pemail')->on('Parent')->cascadeOnDelete()->cascadeOnUpdate();
         });
     }
 

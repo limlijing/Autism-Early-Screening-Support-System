@@ -1,1 +1,1 @@
-@if ($child && $child->photo_path)<img src="{{ asset('aess/routine/images/' . $child->photo_path) }}" alt="">@elseif ($child && $child->gender === 'Male')👦@else👧@endif
+@if ($child && $child->Cphoto)<img src="{{ asset('aess/routine/images/' . $child->Cphoto) }}" alt="">@elseif ($child && $child->Cgender === 'Male')👦@else👧@endif

@@ -11,51 +11,57 @@ class User extends Authenticatable
 {
     use HasFactory, Notifiable;
 
-    protected $table = 'users';
+    protected $table = 'User';
 
-    protected $primaryKey = 'user_id';
+    protected $primaryKey = 'UserID';
+
+    public $timestamps = false;
 
     protected $fillable = [
-        'name',
-        'email',
-        'password_hash',
-        'phone_number',
-        'is_active',
+        'Upassword',
     ];
 
     protected $hidden = [
-        'password_hash',
-        'remember_token',
+        'Upassword',
     ];
 
     protected function casts(): array
     {
         return [
-            'email_verified_at' => 'datetime',
-            'password_hash' => 'hashed',
-            'is_active' => 'boolean',
+            'Upassword' => 'hashed',
         ];
     }
 
-    // AESS stores the password in users.password_hash.
+    // AESS stores the hashed password in User.Upassword.
     public function getAuthPasswordName(): string
     {
-        return 'password_hash';
+        return 'Upassword';
+    }
+
+    // User table strictly follows the PDF Data Dictionary (UserID, Upassword).
+    public function getRememberTokenName(): ?string
+    {
+        return null;
+    }
+
+    public function getEmailForPasswordReset(): string
+    {
+        return (string) ($this->parentProfile?->Pemail ?? '');
     }
 
     public function parentProfile(): HasOne
     {
-        return $this->hasOne(ParentProfile::class, 'user_id', 'user_id');
+        return $this->hasOne(ParentProfile::class, 'UserID', 'UserID');
     }
 
     public function administrator(): HasOne
     {
-        return $this->hasOne(Administrator::class, 'user_id', 'user_id');
+        return $this->hasOne(Administrator::class, 'UserID', 'UserID');
     }
 
     public function hasVerifiedEmail(): bool
     {
-        return $this->email_verified_at !== null;
+        return $this->parentProfile?->Pemailverified !== null;
     }
 
     public function isParent(): bool
@@ -66,5 +72,24 @@ class User extends Authenticatable
     public function isAdmin(): bool
     {
         return $this->administrator !== null;
+    }
+
+    // Convenience accessors delegating to Parent / NGO_Administrator subclass tables.
+    public function getNameAttribute(): string
+    {
+        return $this->parentProfile?->Pname
+            ?? $this->administrator?->Ausername
+            ?? 'User';
+    }
+
+    public function getEmailAttribute(): string
+    {
+        return $this->parentProfile?->Pemail
+            ?? ($this->administrator ? $this->administrator->Ausername . '@aess.local' : '');
+    }
+
+    public function getEmailVerifiedAtAttribute()
+    {
+        return $this->parentProfile?->Pemailverified;
     }
 }

@@ -9,7 +9,7 @@
         'questions' => [route('admin.questions'), 'Screening Questions'],
         'notifications' => [route('admin.notifications'), 'Notifications'],
     ];
-    $adminUsername = auth()->user()->name ?? auth()->user()->email ?? 'Admin';
+    $adminUsername = auth()->user()?->administrator?->Ausername ?? auth()->user()?->name ?? 'Admin';
 @endphp
 <!DOCTYPE html>
 <html lang="en">

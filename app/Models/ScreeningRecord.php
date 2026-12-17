@@ -5,38 +5,38 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class ScreeningRecord extends Model
 {
-    protected $table = 'screening_records';
-    protected $primaryKey = 'screening_id';
+    protected $table = 'Screening';
+
+    protected $primaryKey = 'ScreeningID';
+
+    public $timestamps = false;
 
     protected $fillable = [
-        'child_id',
-        'parent_user_id',
-        'date_completed',
-        'total_score',
-        'risk_level',
-        'status',
-        'notes',
+        'ChildID',
+        'SscreeningDate',
+        'Sstatus',
     ];
 
     protected $casts = [
-        'date_completed' => 'datetime',
+        'SscreeningDate' => 'datetime',
     ];
 
     public function child(): BelongsTo
     {
-        return $this->belongsTo(Child::class, 'child_id', 'child_id');
-    }
-
-    public function parent(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'parent_user_id', 'user_id');
+        return $this->belongsTo(Child::class, 'ChildID', 'ChildID');
     }
 
     public function responses(): HasMany
     {
-        return $this->hasMany(QuestionResponse::class, 'screening_id', 'screening_id');
+        return $this->hasMany(QuestionResponse::class, 'ScreeningID', 'ScreeningID');
+    }
+
+    public function result(): HasOne
+    {
+        return $this->hasOne(ScreeningResult::class, 'ScreeningID', 'ScreeningID');
     }
 }

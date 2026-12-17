@@ -8,10 +8,10 @@ $activeUserId  = $_SESSION["user_id"] ?? 1;
 
 // Fetch 20 active questions from MySQL
 $stmtQ = $pdo->query("
-    SELECT QuestionID, SQquestionText
-    FROM screening_question
-    WHERE SQactiveStatus = 'Active'
-    ORDER BY QuestionID ASC
+    SELECT QuestionID, QuestionNumber, SQquestionText
+    FROM Screening_Question
+    WHERE SQactiveStatus = 1
+    ORDER BY QuestionNumber ASC
     LIMIT 20
 ");
 $rows = $stmtQ->fetchAll(PDO::FETCH_ASSOC);
@@ -72,7 +72,7 @@ $savedNote      = $_SESSION["mchatr_notes"][$step] ?? "";
 $answeredCount  = count($_SESSION["mchatr_answers"]);
 $progressPct    = round(($answeredCount / $totalQuestions) * 100);
 
-$stmtUnread = $pdo->prepare("SELECT COUNT(*) FROM Notification WHERE NUserID = :uid AND NisRead = 0");
+$stmtUnread = $pdo->prepare("SELECT COUNT(*) FROM Notification WHERE UserID = :uid");
 $stmtUnread->execute([':uid' => $activeUserId]);
 $unreadCount = (int)$stmtUnread->fetchColumn();
 ?>

@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\User;
+use App\Models\ParentProfile;
 use App\Services\EmailVerificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -49,7 +49,7 @@ class EmailVerificationController extends Controller
                 ]);
             }
 
-            // 6. Update verification status
+            // 6. Update verification status in Parent.Pemailverified
             DB::transaction(function () use ($verification) {
                 $updated = DB::table('email_verifications')
                     ->where('verification_id', $verification->verification_id)
@@ -57,11 +57,10 @@ class EmailVerificationController extends Controller
                     ->update(['verified_at' => now()]);
 
                 if ($updated === 1) {
-                    DB::table('users')
-                        ->where('user_id', $verification->user_id)
+                    DB::table('Parent')
+                        ->where('UserID', $verification->UserID)
                         ->update([
-                            'email_verified_at' => now(),
-                            'updated_at' => now(),
+                            'Pemailverified' => now(),
                         ]);
                 }
             });
@@ -92,7 +91,8 @@ class EmailVerificationController extends Controller
             return redirect()->route('register');
         }
 
-        $user = User::where('email', $email)->first();
+        $parent = ParentProfile::with('user')->where('Pemail', $email)->first();
+        $user = $parent?->user;
 
         if (!$user || $user->hasVerifiedEmail()) {
             return redirect()

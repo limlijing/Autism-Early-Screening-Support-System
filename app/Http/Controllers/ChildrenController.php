@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Validation\Rule;
 
 /**
- * My Children pages of Parent Mode 
+ * My Children pages of Parent Mode (Child table).
  */
 class ChildrenController extends Controller
 {
@@ -40,7 +40,7 @@ class ChildrenController extends Controller
         // Choose the active child (the routine pages show this child)
         if ($request->input('action') === 'activate') {
             $this->mode->setActiveChild($child);
-            session()->flash('message', $child->child_name . ' is now the active child.');
+            session()->flash('message', $child->Cname . ' is now the active child.');
         }
 
         // Remove a child
@@ -49,8 +49,8 @@ class ChildrenController extends Controller
                 session()->flash('message', 'You need at least one child profile.');
                 session()->flash('messageType', 'error');
             } else {
-                $photo = $child->photo_path;
-                $child->delete(); // routines, activities and requests are removed by the foreign keys
+                $photo = $child->Cphoto;
+                $child->delete();
 
                 if ($photo) {
                     File::delete(public_path('aess/routine/images/' . $photo));
@@ -84,13 +84,14 @@ class ChildrenController extends Controller
         $data = $this->validated($request);
 
         $child = Child::create([
-            'parent_id' => $request->user()->user_id,
-            'child_name' => $data['name'],
-            'date_of_birth' => $data['dob'],
-            'gender' => $data['gender'],
-            'diagnosis_level' => $data['diagnosis'],
-            'notes' => $data['notes'] !== '' ? $data['notes'] : null,
-            'photo_path' => $request->hasFile('photo') ? $this->mode->storePhoto($request->file('photo')) : null,
+            'Pemail' => $request->user()->parentProfile->Pemail,
+            'Cname' => $data['name'],
+            'Cdateofbirth' => $data['dob'],
+            'Cgender' => $data['gender'],
+            'CMykad' => $data['mykad'] !== '' ? $data['mykad'] : null,
+            'Crace' => $data['race'] !== '' ? $data['race'] : null,
+            'Cnotes' => $data['notes'] !== '' ? $data['notes'] : null,
+            'Cphoto' => $request->hasFile('photo') ? $this->mode->storePhoto($request->file('photo')) : null,
         ]);
 
         $this->mode->setActiveChild($child);
@@ -106,22 +107,22 @@ class ChildrenController extends Controller
 
         abort_unless($found, 404);
 
-        $data = $this->validated($request);
+        $data = $this->validated($request, $found->ChildID);
 
         $found->fill([
-            'child_name' => $data['name'],
-            'date_of_birth' => $data['dob'],
-            'gender' => $data['gender'],
-            'diagnosis_level' => $data['diagnosis'],
-            'notes' => $data['notes'] !== '' ? $data['notes'] : null,
+            'Cname' => $data['name'],
+            'Cdateofbirth' => $data['dob'],
+            'Cgender' => $data['gender'],
+            'CMykad' => $data['mykad'] !== '' ? $data['mykad'] : null,
+            'Crace' => $data['race'] !== '' ? $data['race'] : null,
+            'Cnotes' => $data['notes'] !== '' ? $data['notes'] : null,
         ]);
 
-        // keep the old photo if no new photo was uploaded
         if ($request->hasFile('photo')) {
-            if ($found->photo_path) {
-                File::delete(public_path('aess/routine/images/' . $found->photo_path));
+            if ($found->Cphoto) {
+                File::delete(public_path('aess/routine/images/' . $found->Cphoto));
             }
-            $found->photo_path = $this->mode->storePhoto($request->file('photo'));
+            $found->Cphoto = $this->mode->storePhoto($request->file('photo'));
         }
 
         $found->save();
@@ -129,19 +130,29 @@ class ChildrenController extends Controller
         return redirect()->route('parent.children')->with('message', 'Child profile saved.');
     }
 
-    private function validated(Request $request): array
+    private function validated(Request $request, ?int $ignoreChildId = null): array
     {
         $request->merge([
             'name' => trim((string) $request->input('name')),
             'dob' => trim((string) $request->input('dob')),
-            'notes' => trim((string) $request->input('notes')),
+            'mykad' => trim((string) $request->input('mykad', '')),
+            'race' => trim((string) $request->input('race', '')),
+            'notes' => trim((string) $request->input('notes', '')),
         ]);
+
+        $mykadRule = ['nullable', 'digits:12'];
+        if ($ignoreChildId !== null) {
+            $mykadRule[] = Rule::unique('Child', 'CMykad')->ignore($ignoreChildId, 'ChildID');
+        } else {
+            $mykadRule[] = Rule::unique('Child', 'CMykad');
+        }
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'dob' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
             'gender' => ['required', Rule::in(['Female', 'Male'])],
-            'diagnosis' => ['required', Rule::in(ParentModeService::DIAGNOSIS_LIST)],
+            'mykad' => $mykadRule,
+            'race' => ['nullable', 'string', 'max:50'],
             'notes' => ['nullable', 'string', 'max:255'],
             'photo' => ['nullable', 'file', 'mimes:jpg,jpeg,png,gif,webp', 'max:1953'],
         ], [
@@ -149,9 +160,13 @@ class ChildrenController extends Controller
             'dob.required' => 'Please choose a valid date of birth.',
             'dob.date_format' => 'Please choose a valid date of birth.',
             'dob.before_or_equal' => 'Date of birth cannot be in the future.',
+            'mykad.digits' => 'MyKad must be 12 digits.',
+            'mykad.unique' => 'This MyKad number is already registered.',
             'photo.*' => 'Photo must be JPG, PNG, GIF or WEBP and smaller than 2 MB.',
         ]);
 
+        $data['mykad'] = (string) ($data['mykad'] ?? '');
+        $data['race'] = (string) ($data['race'] ?? '');
         $data['notes'] = (string) ($data['notes'] ?? '');
 
         return $data;

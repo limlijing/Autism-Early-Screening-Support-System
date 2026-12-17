@@ -7,6 +7,7 @@ use App\Models\OkuApplication;
 use App\Models\ParentProfile;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
 /**
@@ -18,27 +19,28 @@ class OkuFormTest extends TestCase
 
     private function parent(string $email = 'lijing@example.com'): User
     {
-        $user = User::factory()->create([
-            'name' => 'Lim Li Jing',
-            'email' => $email,
-            'password_hash' => 'password123',
-            'phone_number' => '012-3456789',
-        ]);
+        $user = User::factory()->create(['Upassword' => 'password123']);
         ParentProfile::create([
-            'user_id' => $user->user_id,
-            'welcome_completed' => true,
-            'address' => '12 Jalan Bunga, Taman Indah, 47500 Subang Jaya, Selangor',
-            'occupation' => 'Teacher',
+            'Pemail' => $email,
+            'UserID' => $user->UserID,
+            'Pname' => 'Lim Li Jing',
+            'Pemailverified' => now(),
+            'Paddress' => '12 Jalan Bunga, Taman Indah, 47500 Subang Jaya, Selangor',
+            'Poccupation' => 'Teacher',
         ]);
+        Cache::forever('aess_welcome_' . $user->UserID, true);
 
-        return $user->fresh();
+        return $user->fresh(['parentProfile']);
     }
 
     private function child(User $user, array $extra = []): Child
     {
         return Child::create($extra + [
-            'parent_id' => $user->user_id, 'mykad_number' => '210101011234',
-            'child_name' => 'Aiman', 'date_of_birth' => '2021-01-01', 'gender' => 'Male',
+            'Pemail' => $user->parentProfile->Pemail,
+            'CMykad' => '210101011234',
+            'Cname' => 'Aiman',
+            'Cdateofbirth' => '2021-01-01',
+            'Cgender' => 'Male',
         ]);
     }
 
@@ -68,7 +70,7 @@ class OkuFormTest extends TestCase
 
         $this->actingAs($user)->get(route('parent.home'))
             ->assertOk()->assertSee('BPPOKU Form')->assertSee('Not filled yet')
-            ->assertSee(route('parent.oku.edit', $child->child_id));
+            ->assertSee(route('parent.oku.edit', $child->ChildID));
     }
 
     public function test_known_information_is_filled_in_automatically(): void
@@ -76,13 +78,13 @@ class OkuFormTest extends TestCase
         $user = $this->parent();
         $child = $this->child($user);
 
-        $this->actingAs($user)->get(route('parent.oku.edit', $child->child_id))
+        $this->actingAs($user)->get(route('parent.oku.edit', $child->ChildID))
             ->assertOk()
-            ->assertSee('value="210101011234"', false)      // child MyKad
-            ->assertSee('value="Aiman"', false)             // child name
-            ->assertSee('value="47500"', false)             // postcode found in the parent address
-            ->assertSee('value="Lim Li Jing"', false)       // waris name = parent
-            ->assertSee('Teacher')                          // waris occupation
+            ->assertSee('value="210101011234"', false)
+            ->assertSee('value="Aiman"', false)
+            ->assertSee('value="47500"', false)
+            ->assertSee('value="Lim Li Jing"', false)
+            ->assertSee('Teacher')
             ->assertSee('auto-filled');
     }
 
@@ -91,16 +93,15 @@ class OkuFormTest extends TestCase
         $user = $this->parent();
         $child = $this->child($user);
 
-        $this->actingAs($user)->post(route('parent.oku.save', $child->child_id), $this->payload())
-            ->assertRedirect(route('parent.oku.edit', $child->child_id))
+        $this->actingAs($user)->post(route('parent.oku.save', $child->ChildID), $this->payload())
+            ->assertRedirect(route('parent.oku.edit', $child->ChildID))
             ->assertSessionHasNoErrors();
 
-        $saved = OkuApplication::where('child_id', $child->child_id)->first();
+        $saved = OkuApplication::where('ChildID', $child->ChildID)->first();
         $this->assertSame('completed', $saved->status);
         $this->assertSame('Aiman bin Lim', $saved->full_name);
 
-        // update: one row stays, values change, a missing required field makes it a draft again
-        $this->actingAs($user)->post(route('parent.oku.save', $child->child_id), $this->payload([
+        $this->actingAs($user)->post(route('parent.oku.save', $child->ChildID), $this->payload([
             'full_name' => 'Aiman Lim', 'waris_state' => '',
         ]))->assertSessionHasNoErrors();
 
@@ -109,8 +110,7 @@ class OkuFormTest extends TestCase
         $this->assertSame('Aiman Lim', $saved->full_name);
         $this->assertSame('draft', $saved->status);
 
-        // the edit page now shows the saved value, not the auto-filled one
-        $this->get(route('parent.oku.edit', $child->child_id))
+        $this->get(route('parent.oku.edit', $child->ChildID))
             ->assertSee('value="Aiman Lim"', false)
             ->assertDontSee('auto-filled');
     }
@@ -120,7 +120,7 @@ class OkuFormTest extends TestCase
         $user = $this->parent();
         $child = $this->child($user);
 
-        $this->actingAs($user)->post(route('parent.oku.save', $child->child_id), [
+        $this->actingAs($user)->post(route('parent.oku.save', $child->ChildID), [
             'full_name' => '', 'mykad_no' => '123', 'postcode' => 'abcde', 'state' => 'Atlantis', 'email' => 'nope',
         ])->assertSessionHasErrors(['full_name', 'mykad_no', 'postcode', 'state', 'email']);
 
@@ -130,24 +130,24 @@ class OkuFormTest extends TestCase
     public function test_mykad_is_saved_to_the_child_when_it_was_empty(): void
     {
         $user = $this->parent();
-        $child = $this->child($user, ['mykad_number' => null]);
+        $child = $this->child($user, ['CMykad' => null]);
 
-        $this->actingAs($user)->post(route('parent.oku.save', $child->child_id), $this->payload())
+        $this->actingAs($user)->post(route('parent.oku.save', $child->ChildID), $this->payload())
             ->assertSessionHasNoErrors();
 
-        $this->assertSame('210101011234', $child->fresh()->mykad_number);
+        $this->assertSame('210101011234', $child->fresh()->CMykad);
     }
 
     public function test_second_child_reuses_the_waris_details(): void
     {
         $user = $this->parent();
         $first = $this->child($user);
-        $second = $this->child($user, ['mykad_number' => '230202021234', 'child_name' => 'Mei']);
+        $second = $this->child($user, ['CMykad' => '230202021234', 'Cname' => 'Mei']);
 
-        $this->actingAs($user)->post(route('parent.oku.save', $first->child_id), $this->payload());
+        $this->actingAs($user)->post(route('parent.oku.save', $first->ChildID), $this->payload());
 
-        $this->get(route('parent.oku.edit', $second->child_id))
-            ->assertSee('value="850505055555"', false); // waris MyKad typed once
+        $this->get(route('parent.oku.edit', $second->ChildID))
+            ->assertSee('value="850505055555"', false);
     }
 
     public function test_a_parent_cannot_open_or_save_another_parents_form(): void
@@ -156,8 +156,8 @@ class OkuFormTest extends TestCase
         $child = $this->child($owner);
         $other = $this->parent('other@example.com');
 
-        $this->actingAs($other)->get(route('parent.oku.edit', $child->child_id))->assertNotFound();
-        $this->actingAs($other)->post(route('parent.oku.save', $child->child_id), $this->payload())->assertNotFound();
+        $this->actingAs($other)->get(route('parent.oku.edit', $child->ChildID))->assertNotFound();
+        $this->actingAs($other)->post(route('parent.oku.save', $child->ChildID), $this->payload())->assertNotFound();
         $this->assertSame(0, OkuApplication::count());
     }
 
@@ -168,7 +168,7 @@ class OkuFormTest extends TestCase
 
         $this->actingAs($user)->get(route('parent.oku'))->assertOk()->assertSee('Aiman')->assertSee('Fill in');
 
-        $this->post(route('parent.oku.save', $child->child_id), $this->payload());
+        $this->post(route('parent.oku.save', $child->ChildID), $this->payload());
 
         $this->get(route('parent.oku'))->assertSee('Completed')->assertSee('Edit');
     }

@@ -24,15 +24,23 @@
             <input type="hidden" name="action" value="info">
 
             <label class="form-group">Full name
-                <input type="text" name="name" value="{{ old('action') === 'info' ? old('name') : $parent->name }}">
+                <input type="text" name="name" value="{{ old('action') === 'info' ? old('name') : $parent->parentProfile?->Pname }}">
             </label>
 
             <label class="form-group">Email
-                <input type="email" name="email" value="{{ old('action') === 'info' ? old('email') : $parent->email }}">
+                <input type="email" name="email" value="{{ old('action') === 'info' ? old('email') : $parent->parentProfile?->Pemail }}">
             </label>
 
-            <label class="form-group">Phone
-                <input type="text" name="phone" value="{{ old('action') === 'info' ? old('phone') : $parent->phone_number }}">
+            <label class="form-group">Address
+                <input type="text" name="address" maxlength="255" value="{{ old('action') === 'info' ? old('address') : $parent->parentProfile?->Paddress }}">
+            </label>
+
+            <label class="form-group">Occupation
+                <input type="text" name="occupation" maxlength="100" value="{{ old('action') === 'info' ? old('occupation') : $parent->parentProfile?->Poccupation }}">
+            </label>
+
+            <label class="form-group">MyKad (12 digits)
+                <input type="text" name="mykad" maxlength="12" value="{{ old('action') === 'info' ? old('mykad') : $parent->parentProfile?->PMyKad }}">
             </label>
 
             <button class="button">Save changes</button>

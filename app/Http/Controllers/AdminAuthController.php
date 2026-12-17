@@ -11,9 +11,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
 /**
- * NGO administrator sign in (was auth/admin_login.php).
- * Administrators sign in with a username; the account lives in
- * users + administrators and uses the same "web" guard as parents.
+ * NGO administrator sign in using User + NGO_Administrator(Ausername, UserID).
  */
 class AdminAuthController extends Controller
 {
@@ -38,16 +36,13 @@ class AdminAuthController extends Controller
 
         $this->ensureNotRateLimited($request, $username, 'username');
 
-        $admin = Administrator::with('user')->where('username', $username)->first();
+        $admin = Administrator::with('user')->where('Ausername', $username)->first();
 
         $signedIn = false;
 
-        if ($admin && $admin->user) {
-            $signedIn = Auth::attempt([
-                'email' => $admin->user->email,
-                'password' => $data['password'],
-                'is_active' => true,
-            ]);
+        if ($admin && $admin->user && Hash::check($data['password'], $admin->user->Upassword)) {
+            Auth::login($admin->user);
+            $signedIn = true;
         } else {
             // Spend the same time as a real check so usernames cannot be guessed by timing.
             Hash::make($data['password']);

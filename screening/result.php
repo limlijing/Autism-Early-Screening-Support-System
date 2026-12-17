@@ -17,7 +17,7 @@ if (!$child) {
 $answers = $_SESSION["mchatr_answers"] ?? [];
 ksort($answers);
 
-$activeCount = (int)$pdo->query("SELECT COUNT(*) FROM screening_question WHERE SQactiveStatus = 'Active'")->fetchColumn();
+$activeCount = (int)$pdo->query("SELECT COUNT(*) FROM Screening_Question WHERE SQactiveStatus = 1")->fetchColumn();
 if ($activeCount === 0 || count($answers) < $activeCount) {
     header("Location: mchatr.php?step=1");
     exit;
@@ -66,14 +66,14 @@ if (!isset($_SESSION["mchatr_saved_id"])) {
         $pdo->beginTransaction();
 
         $stmtScreening = $pdo->prepare("
-            INSERT INTO Screening (SChildID, SscreeningDate, Sstatus)
-            VALUES (:childId, CURDATE(), 'Completed')
+            INSERT INTO Screening (ChildID, SscreeningDate, Sstatus)
+            VALUES (:childId, NOW(), 'Completed')
         ");
         $stmtScreening->execute([':childId' => $childId]);
         $screeningId = $pdo->lastInsertId();
 
         $stmtResult = $pdo->prepare("
-            INSERT INTO Screening_Result (SRScreeningID, SRscore, SRriskLevel)
+            INSERT INTO Screening_Result (ScreeningID, SRscore, SRriskLevel)
             VALUES (:screeningId, :score, :risk)
         ");
         $stmtResult->execute([
@@ -83,20 +83,21 @@ if (!isset($_SESSION["mchatr_saved_id"])) {
         ]);
 
         $stmtAnswer = $pdo->prepare("
-            INSERT INTO Screening_Answer (SAScreeningID, SAQuestionID, SAanswerValue)
-            VALUES (:screeningId, :questionId, :answer)
+            INSERT INTO Screening_Answer (ScreeningID, QuestionID, SAanswerValue, AnswerNote)
+            VALUES (:screeningId, :questionId, :answer, :note)
         ");
         foreach ($answers as $questionNumber => $answer) {
             $stmtAnswer->execute([
                 ':screeningId' => $screeningId,
                 ':questionId'  => $questionNumber,
-                ':answer'      => ucfirst($answer)
+                ':answer'      => ucfirst($answer),
+                ':note'        => $_SESSION['mchatr_notes'][$questionNumber] ?? null
             ]);
         }
 
         $notifMessage = "M-CHAT-R Screening (" . $risk . ", Score: " . $score . "/20) completed for " . $child["name"] . ".";
         $stmtNotif = $pdo->prepare("
-            INSERT INTO Notification (NUserID, NotificationMessage, NotificationDate)
+            INSERT INTO Notification (UserID, NotificationMessage, NotificationDate)
             VALUES (:userId, :message, NOW())
         ");
         $stmtNotif->execute([
@@ -125,7 +126,7 @@ if ($risk == "Low Risk") {
     $recommendation = "Direct referral for formal diagnostic evaluation is recommended.";
 }
 
-$stmtUnread = $pdo->prepare("SELECT COUNT(*) FROM Notification WHERE NUserID = :uid AND NisRead = 0");
+$stmtUnread = $pdo->prepare("SELECT COUNT(*) FROM Notification WHERE UserID = :uid");
 $stmtUnread->execute([':uid' => $activeUserId]);
 $unreadCount = (int)$stmtUnread->fetchColumn();
 ?>

@@ -5,37 +5,22 @@ require_once "../ngo_analysed/includes/db.php";
 
 $activeUserId = $_SESSION["user_id"] ?? 1;
 
-if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["mark_read_id"])) {
-    $notifId = (int)$_POST["mark_read_id"];
-    $stmtMark = $pdo->prepare("UPDATE Notification SET NisRead = 1 WHERE NotificationID = :id AND NUserID = :userId");
-    $stmtMark->execute([':id' => $notifId, ':userId' => $activeUserId]);
-    header("Location: notification.php");
-    exit;
-}
-
-if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["mark_all_read"])) {
-    $stmtMarkAll = $pdo->prepare("UPDATE Notification SET NisRead = 1 WHERE NUserID = :userId AND NisRead = 0");
-    $stmtMarkAll->execute([':userId' => $activeUserId]);
-    header("Location: notification.php");
-    exit;
-}
-
 if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["delete_id"])) {
     $deleteId = (int)$_POST["delete_id"];
-    $stmtDelete = $pdo->prepare("DELETE FROM Notification WHERE NotificationID = :id AND NUserID = :userId");
+    $stmtDelete = $pdo->prepare("DELETE FROM Notification WHERE NotificationID = :id AND UserID = :userId");
     $stmtDelete->execute([':id' => $deleteId, ':userId' => $activeUserId]);
     header("Location: notification.php");
     exit;
 }
 
-$stmtUnread = $pdo->prepare("SELECT COUNT(*) FROM Notification WHERE NUserID = :userId AND NisRead = 0");
+$stmtUnread = $pdo->prepare("SELECT COUNT(*) FROM Notification WHERE UserID = :userId");
 $stmtUnread->execute([':userId' => $activeUserId]);
 $unreadCount = (int)$stmtUnread->fetchColumn();
 
 $stmtList = $pdo->prepare("
-    SELECT NotificationID, NotificationMessage, NotificationDate, NisRead
+    SELECT NotificationID, NotificationMessage, NotificationDate
     FROM Notification
-    WHERE NUserID = :userId
+    WHERE UserID = :userId
     ORDER BY NotificationDate DESC
 ");
 $stmtList->execute([':userId' => $activeUserId]);
@@ -88,12 +73,10 @@ $notifications = $stmtList->fetchAll(PDO::FETCH_ASSOC);
         </div>
     <?php else: ?>
         <?php foreach ($notifications as $notif): ?>
-            <div class="notif-card <?php echo $notif['NisRead'] ? '' : 'unread'; ?>">
+            <div class="notif-card unread">
                 <div>
                     <p style="font-weight: 600; margin-bottom: 4px;">
-                        <?php if (!$notif["NisRead"]): ?>
-                            <span class="risk-pill risk-high" style="margin-right: 6px; margin-bottom: 0;">NEW</span>
-                        <?php endif; ?>
+                        <span class="risk-pill risk-high" style="margin-right: 6px; margin-bottom: 0;">NEW</span>
                         <?php echo h($notif["NotificationMessage"]); ?>
                     </p>
                     <small style="color: var(--text-muted);">
@@ -102,13 +85,6 @@ $notifications = $stmtList->fetchAll(PDO::FETCH_ASSOC);
                 </div>
 
                 <div class="notif-actions">
-                    <?php if (!$notif["NisRead"]): ?>
-                        <form method="post" action="">
-                            <input type="hidden" name="mark_read_id" value="<?php echo (int)$notif["NotificationID"]; ?>">
-                            <button type="submit" class="btn btn-primary">Mark as Read</button>
-                        </form>
-                    <?php endif; ?>
-
                     <form method="post" action="" onsubmit="return confirm('Delete this notification?');">
                         <input type="hidden" name="delete_id" value="<?php echo (int)$notif["NotificationID"]; ?>">
                         <button type="submit" class="btn btn-danger-outline">Delete</button>

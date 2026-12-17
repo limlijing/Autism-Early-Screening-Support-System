@@ -16,30 +16,30 @@
 
         <div class="profile-text">
             <h3>
-                {{ $child->child_name }}
-                @if ($child->child_id === $activeChild?->child_id)
+                {{ $child->Cname }}
+                @if ($child->ChildID === $activeChild?->ChildID)
                     <span class="badge">Active</span>
                 @endif
             </h3>
-            <small>{{ \App\Services\ParentModeService::childInfo($child) }} · {{ $child->gender }}</small>
+            <small>{{ \App\Services\ParentModeService::childInfo($child) }} · {{ $child->Cgender }}</small>
         </div>
 
         <div class="card-buttons">
-            @if ($child->child_id !== $activeChild?->child_id)
+            @if ($child->ChildID !== $activeChild?->ChildID)
                 <form method="post" action="{{ route('parent.children.action') }}">
                     @csrf
                     <input type="hidden" name="action" value="activate">
-                    <input type="hidden" name="id" value="{{ $child->child_id }}">
+                    <input type="hidden" name="id" value="{{ $child->ChildID }}">
                     <button class="button button-outline button-small">Set active</button>
                 </form>
             @endif
 
-            <a class="button button-outline button-small" href="{{ route('parent.children.edit', $child->child_id) }}">Edit</a>
+            <a class="button button-outline button-small" href="{{ route('parent.children.edit', $child->ChildID) }}">Edit</a>
 
             <form method="post" action="{{ route('parent.children.action') }}" onsubmit="return confirm('Remove this child and all of their routines and requests?')">
                 @csrf
                 <input type="hidden" name="action" value="delete">
-                <input type="hidden" name="id" value="{{ $child->child_id }}">
+                <input type="hidden" name="id" value="{{ $child->ChildID }}">
                 <button class="button button-light button-small">Remove</button>
             </form>
         </div>

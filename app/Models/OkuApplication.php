@@ -19,7 +19,7 @@ class OkuApplication extends Model
 
     public function child(): BelongsTo
     {
-        return $this->belongsTo(Child::class, 'child_id', 'child_id');
+        return $this->belongsTo(Child::class, 'ChildID', 'ChildID');
     }
 
     public function isCompleted(): bool

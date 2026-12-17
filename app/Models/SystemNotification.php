@@ -7,24 +7,24 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SystemNotification extends Model
 {
-    protected $table = 'system_notifications';
-    protected $primaryKey = 'notification_id';
+    protected $table = 'Notification';
+
+    protected $primaryKey = 'NotificationID';
+
+    public $timestamps = false;
 
     protected $fillable = [
-        'user_id',
-        'message',
-        'notification_type',
-        'read_at',
-        'data',
+        'UserID',
+        'NotificationMessage',
+        'NotificationDate',
     ];
 
     protected $casts = [
-        'read_at' => 'datetime',
-        'data' => 'array',
+        'NotificationDate' => 'datetime',
     ];
 
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'user_id', 'user_id');
+        return $this->belongsTo(User::class, 'UserID', 'UserID');
     }
 }

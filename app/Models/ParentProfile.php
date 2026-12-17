@@ -8,45 +8,42 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ParentProfile extends Model
 {
-    protected $table = 'parents';
+    protected $table = 'Parent';
 
-    protected $primaryKey = 'user_id';
+    protected $primaryKey = 'Pemail';
 
     public $incrementing = false;
 
-    protected $keyType = 'int';
+    protected $keyType = 'string';
+
+    public $timestamps = false;
 
     protected $fillable = [
-        'user_id',
-        'address',
-        'occupation',
-        'welcome_completed',
+        'Pemail',
+        'UserID',
+        'Pname',
+        'Pemailverified',
+        'Paddress',
+        'Poccupation',
+        'PMyKad',
     ];
 
     protected function casts(): array
     {
         return [
-            'welcome_completed' => 'boolean',
+            'Pemailverified' => 'datetime',
         ];
     }
 
-    // Parent profile belongs to one user
+    // Parent subclass belongs to one User superclass record.
     public function user(): BelongsTo
     {
-        return $this->belongsTo(
-            User::class,
-            'user_id',
-            'user_id'
-        );
+        return $this->belongsTo(User::class, 'UserID', 'UserID');
     }
 
-    // One parent can have multiple children
+    // One Parent manages one or more Children.
     public function children(): HasMany
     {
-        return $this->hasMany(
-            Child::class,
-            'parent_id',
-            'user_id'
-        );
+        return $this->hasMany(Child::class, 'Pemail', 'Pemail');
     }
 }

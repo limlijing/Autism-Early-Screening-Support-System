@@ -20,7 +20,7 @@ class NgoController extends Controller
     private function adminUsername(): string
     {
         $user = auth()->user();
-        return $user?->email ?? $user?->name ?? 'admin';
+        return $user?->administrator?->Ausername ?? 'admin1';
     }
 
     // ============================ Accounts ============================

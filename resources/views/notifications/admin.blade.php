@@ -18,8 +18,8 @@
             default => preg_replace('/(?<!^)([A-Z])/', ' $1', $type),
         };
 
-        $createdAt = isset($n->created_at) ? \Carbon\Carbon::parse($n->created_at) : now();
-        $id = $n->notification_id;
+        $createdAt = isset($n->NotificationDate) ? \Carbon\Carbon::parse($n->NotificationDate) : now();
+        $id = $n->NotificationID;
 
         $caseParams = array_filter([
             'child_id' => $n->child_id ?? null,
@@ -33,16 +33,16 @@
             'id' => $id,
             'category' => $category,
             'title' => $title,
-            'message' => $n->message,
+            'message' => $n->NotificationMessage,
             'time' => $createdAt->isToday() ? $createdAt->format('g:i A') : $createdAt->format('d M, g:i A'),
             'full_time' => ($createdAt->isToday() ? 'Today, ' : $createdAt->format('d M Y, ')) . $createdAt->format('g:i A'),
-            'unread' => is_null($n->read_at),
+            'unread' => !($n->is_read ?? false),
             'child_name' => $n->child_name ?? null,
             'screening_date' => $createdAt->format('j M Y, g:i A'),
             'risk_level' => $n->risk_level ?? null,
             'detail_note' => isset($n->score)
-                ? "The M-CHAT-R screening result scored {$n->score}/20 ({$n->risk_level}). {$n->message}"
-                : $n->message,
+                ? "The M-CHAT-R screening result scored {$n->score}/20 ({$n->risk_level}). {$n->NotificationMessage}"
+                : $n->NotificationMessage,
             'case_url' => $caseUrl,
             'read_url' => route('admin.notifications.read', $id),
             'delete_url' => route('admin.notifications.destroy', $id),

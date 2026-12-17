@@ -8,6 +8,7 @@ use App\Models\Administrator;
 use App\Models\ParentProfile;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
@@ -16,35 +17,39 @@ use Tests\TestCase;
 /**
  * End-to-end checks for the AESS auth module (register, verify, sign in,
  * welcome, admin sign in, forgot / reset password, sign out).
- *
- * Run with:  php artisan test
  */
 class AuthFlowTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function parent(array $attributes = [], bool $welcomeDone = false): User
+    private function parent(array $parentAttrs = [], bool $welcomeDone = false, string $password = 'password123'): User
     {
-        $user = User::factory()->create(array_merge([
-            'email' => 'parent@example.com',
-            'password_hash' => 'password123',
-        ], $attributes));
+        $user = User::factory()->create(['Upassword' => $password]);
 
-        ParentProfile::create(['user_id' => $user->user_id, 'welcome_completed' => $welcomeDone]);
+        ParentProfile::create(array_merge([
+            'Pemail' => 'parent@example.com',
+            'UserID' => $user->UserID,
+            'Pname' => 'Test Parent',
+            'Pemailverified' => now(),
+        ], $parentAttrs));
 
-        return $user->fresh();
+        if ($welcomeDone) {
+            Cache::forever('aess_welcome_' . $user->UserID, true);
+        }
+
+        return $user->fresh(['parentProfile']);
     }
 
     private function admin(): User
     {
-        $user = User::factory()->create([
-            'email' => 'admin1@aess.local',
-            'password_hash' => 'password123',
+        $user = User::factory()->create(['Upassword' => 'password123']);
+
+        Administrator::create([
+            'Ausername' => 'admin1',
+            'UserID' => $user->UserID,
         ]);
 
-        Administrator::create(['user_id' => $user->user_id, 'username' => 'admin1']);
-
-        return $user;
+        return $user->fresh(['administrator']);
     }
 
     // ---------------------------------------------------------------- entry
@@ -68,10 +73,10 @@ class AuthFlowTest extends TestCase
             'confirm_password' => 'password123',
         ])->assertRedirect(route('auth.check-email'));
 
-        $user = User::where('email', 'ali@example.com')->first();
-        $this->assertNotNull($user);
-        $this->assertTrue($user->isParent());
-        $this->assertNull($user->email_verified_at);
+        $parent = ParentProfile::with('user')->where('Pemail', 'ali@example.com')->first();
+        $this->assertNotNull($parent);
+        $this->assertTrue($parent->user->isParent());
+        $this->assertNull($parent->Pemailverified);
         $this->assertDatabaseCount('email_verifications', 1);
 
         Mail::assertSent(VerifyEmailMail::class, fn ($mail) => $mail->hasTo('ali@example.com'));
@@ -118,9 +123,8 @@ class AuthFlowTest extends TestCase
         });
 
         $this->get($url)->assertRedirect(route('auth.email-verified'));
-        $this->assertNotNull(User::where('email', 'ali@example.com')->value('email_verified_at'));
+        $this->assertNotNull(ParentProfile::where('Pemail', 'ali@example.com')->value('Pemailverified'));
 
-        // Opening the link again is fine too.
         $this->get($url)->assertRedirect(route('auth.email-verified'));
         $this->get(route('auth.email-verified'))->assertOk()->assertSee('Email verified !');
     }
@@ -130,23 +134,23 @@ class AuthFlowTest extends TestCase
         $this->get('/email/verify/not-a-token')->assertOk()->assertSee('Invalid verification link.');
         $this->get('/email/verify/' . str_repeat('c', 64))->assertOk()->assertSee('Invalid or expired verification link.');
 
-        $user = $this->parent(['email_verified_at' => null]);
+        $user = $this->parent(['Pemailverified' => null]);
         $token = str_repeat('d', 64);
         DB::table('email_verifications')->insert([
-            'user_id' => $user->user_id,
+            'UserID' => $user->UserID,
             'token_hash' => hash('sha256', $token),
             'expires_at' => now()->subMinute(),
             'created_at' => now()->subDay(),
         ]);
 
         $this->get('/email/verify/' . $token)->assertOk()->assertSee('This verification link has expired.');
-        $this->assertNull($user->fresh()->email_verified_at);
+        $this->assertNull($user->fresh(['parentProfile'])->parentProfile->Pemailverified);
     }
 
     public function test_resend_verification_email(): void
     {
         Mail::fake();
-        $this->parent(['email_verified_at' => null]);
+        $this->parent(['Pemailverified' => null]);
 
         $this->withSession(['pending_verification_email' => 'parent@example.com'])
             ->post(route('verification.resend'))
@@ -167,7 +171,7 @@ class AuthFlowTest extends TestCase
         $this->assertAuthenticatedAs($user);
 
         $this->get(route('parent.welcome'))->assertOk()->assertSee('Welcome !');
-        $this->assertTrue($user->parentProfile->fresh()->welcome_completed);
+        $this->assertTrue(Cache::get('aess_welcome_' . $user->UserID));
 
         $this->post(route('logout'))->assertRedirect(route('choose-mode'));
         $this->assertGuest();
@@ -189,19 +193,10 @@ class AuthFlowTest extends TestCase
 
     public function test_unverified_parent_is_sent_to_check_email(): void
     {
-        $this->parent(['email_verified_at' => null]);
+        $this->parent(['Pemailverified' => null]);
 
         $this->post(route('parent.login.store'), ['email' => 'parent@example.com', 'password' => 'password123'])
             ->assertRedirect(route('auth.check-email'));
-        $this->assertGuest();
-    }
-
-    public function test_deactivated_parent_cannot_sign_in(): void
-    {
-        $this->parent(['is_active' => false]);
-
-        $this->post(route('parent.login.store'), ['email' => 'parent@example.com', 'password' => 'password123'])
-            ->assertSessionHasErrors('email');
         $this->assertGuest();
     }
 

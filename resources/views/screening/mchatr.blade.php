@@ -8,7 +8,7 @@
 @section('content')
 <div class="page-header">
     <div>
-        <h1>M-CHAT-R TM — {{ $child->child_name }}</h1>
+        <h1>M-CHAT-R TM — {{ $child->Cname }}</h1>
         <p>A little understanding today. Better support tomorrow.</p>
     </div>
 </div>
@@ -35,7 +35,7 @@
                         $pillClass = 'q-pill';
                         if ($qIndex === $step) {
                             $pillClass .= ' active';
-                        } elseif (isset($answers[$q->question_number])) {
+                        } elseif (isset($answers[$q->QuestionNumber])) {
                             $pillClass .= ' done';
                         }
                         $canJump = ($qIndex <= $maxReachable);
@@ -70,7 +70,7 @@
             <small style="color: var(--text-muted);">Select one answer</small>
         </div>
 
-        <h2 class="question-title">{{ $currentQuestion->question_text }}</h2>
+        <h2 class="question-title">{{ $currentQuestion->SQquestionText }}</h2>
 
         @error('answer')
             <p style="color: #dc2626; font-size: 13px; margin-bottom: 12px; font-weight: 600;">

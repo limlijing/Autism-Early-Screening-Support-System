@@ -25,29 +25,29 @@
     </div>
 @else
     @foreach ($notifications as $notif)
-        @php $isUnread = is_null($notif->read_at); @endphp
+        @php $isUnread = !($notif->is_read ?? false); @endphp
         <div class="notif-card {{ $isUnread ? 'unread' : '' }}">
             <div>
                 <p style="font-weight: 600; margin-bottom: 4px;">
                     @if ($isUnread)
                         <span class="risk-pill risk-high" style="margin-right: 6px; margin-bottom: 0;">NEW</span>
                     @endif
-                    {{ $notif->message }}
+                    {{ $notif->NotificationMessage }}
                 </p>
                 <small style="color: var(--text-muted);">
-                    {{ $notif->created_at?->format('d M Y, h:i A') }}
+                    {{ $notif->NotificationDate?->format('d M Y, h:i A') }}
                 </small>
             </div>
 
             <div class="notif-actions">
                 @if ($isUnread)
-                    <form method="POST" action="{{ route('parent.notifications.read', ['notification' => $notif->notification_id]) }}">
+                    <form method="POST" action="{{ route('parent.notifications.read', ['notification' => $notif->NotificationID]) }}">
                         @csrf
                         <button type="submit" class="btn btn-primary">Mark as Read</button>
                     </form>
                 @endif
 
-                <form method="POST" action="{{ route('parent.notifications.destroy', ['notification' => $notif->notification_id]) }}"
+                <form method="POST" action="{{ route('parent.notifications.destroy', ['notification' => $notif->NotificationID]) }}"
                       onsubmit="return confirm('Delete this notification?');">
                     @csrf
                     @method('DELETE')

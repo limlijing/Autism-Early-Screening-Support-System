@@ -134,7 +134,7 @@ class RoutineController extends Controller
         ]);
 
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:100'],
+            'name' => ['required', 'string', 'max:150'],
             'time' => ['required', 'date_format:H:i'],
             'duration' => ['required', 'integer', Rule::in([3, 5, 10, 15, 20, 30, 45, 60])],
             'icon' => ['required', 'string', Rule::in(array_merge(ParentModeService::ICONS, ['⭐']))],
@@ -147,7 +147,7 @@ class RoutineController extends Controller
 
         $data['instructions'] = (string) ($data['instructions'] ?? '');
 
-        $this->mode->addActivity($child, $request->user()->user_id, $data, $date);
+        $this->mode->addActivity($child, $request->user()->parentProfile->Pemail, $data, $date);
 
         return redirect()
             ->route('parent.routine.customise', ['d' => $date])
@@ -172,7 +172,7 @@ class RoutineController extends Controller
 
         if (in_array($decision, ['approve', 'dismiss', 'seen'], true)) {
             $requestId = (int) $request->input('id');
-            $isReward = DB::table('activity_requests')->where('RequestID', $requestId)->where('RequestType', 'Reward')->exists();
+            $isReward = DB::table('Activity_Request')->where('RequestID', $requestId)->where('RequestType', 'Reward')->exists();
 
             $this->mode->reviewRequest($request->user(), $requestId, $decision);
 

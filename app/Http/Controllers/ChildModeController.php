@@ -30,7 +30,7 @@ class ChildModeController extends Controller
         $child = $this->parentMode->activeChild($request->user());
 
         if ($child) {
-            $this->mode->addDefaultTasks($child, $request->user()->user_id);
+            $this->mode->addDefaultTasks($child, $request->user()->parentProfile->Pemail);
         }
 
         return $child;

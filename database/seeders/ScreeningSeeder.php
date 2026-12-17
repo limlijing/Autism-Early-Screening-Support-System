@@ -4,43 +4,27 @@ namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 
 class ScreeningSeeder extends Seeder
 {
     public function run(): void
     {
-        $now = now();
+        // Ensure at least one NGO_Administrator exists to own Screening_Question records
+        $adminUsername = DB::table('NGO_Administrator')->value('Ausername');
 
-        // 1. Kategori Risiko (Risk Categories)
-        $categories = [
-            [
-                'risk_label' => 'Low Risk',
-                'min_score' => 0,
-                'max_score' => 2,
-                'recommendations' => 'Low risk for Autism Spectrum Disorder (ASD). Continue routine monitoring of your child development.',
-            ],
-            [
-                'risk_label' => 'Moderate Risk',
-                'min_score' => 3,
-                'max_score' => 7,
-                'recommendations' => ' Moderate risk. A follow-up M-CHAT-R/F interview is recommended, and you should discuss the results with a doctor or a child development specialist.',
-            ],
-            [
-                'risk_label' => 'High Risk',
-                'min_score' => 8,
-                'max_score' => 20,
-                'recommendations' => 'High risk. Please refer your child immediately to a paediatrician or a child development clinic for further diagnostic evaluation.',
-            ],
-        ];
-
-        foreach ($categories as $category) {
-            DB::table('risk_categories')->updateOrInsert(
-                ['risk_label' => $category['risk_label']],
-                array_merge($category, ['updated_at' => $now, 'created_at' => $now])
-            );
+        if (!$adminUsername) {
+            $adminUserId = DB::table('User')->insertGetId([
+                'Upassword' => Hash::make('admin1234'),
+            ]);
+            $adminUsername = 'admin1';
+            DB::table('NGO_Administrator')->insert([
+                'Ausername' => $adminUsername,
+                'UserID' => $adminUserId,
+            ]);
         }
 
-        // 2. 20 Soalan M-CHAT-R (Bahasa Melayu)
+        // 20 Soalan M-CHAT-R (Bahasa Melayu)
         $questions = [
             1  => 'Sekiranya anda menuding ke arah sesuatu di bilik, adakah anak anda memandang ke arahnya? (CONTOHNYA, sekiranya anda menuding ke arah mainan atau haiwan, adakah anak anda memandang ke arah mainan atau haiwan tersebut?)',
             2  => 'Pernahkah anda terfikir bahawa anak anda mungkin menghadapi masalah pendengaran?',
@@ -64,17 +48,13 @@ class ScreeningSeeder extends Seeder
             20 => 'Adakah anak anda gemar pada aktiviti-aktiviti yang melibatkan pergerakan? (CONTOHNYA, diayun atau dibuai sambil dipangku?)',
         ];
 
-        $adminId = DB::table('users')->value('user_id');
-
         foreach ($questions as $number => $text) {
-            DB::table('screening_questions')->updateOrInsert(
-                ['question_number' => $number],
+            DB::table('Screening_Question')->updateOrInsert(
+                ['QuestionNumber' => $number],
                 [
-                    'question_text' => $text,
-                    'is_active' => 1,
-                    'maintained_by' => $adminId,
-                    'updated_at' => $now,
-                    'created_at' => $now,
+                    'Ausername' => $adminUsername,
+                    'SQquestionText' => $text,
+                    'SQactiveStatus' => 1,
                 ]
             );
         }

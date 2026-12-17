@@ -20,7 +20,7 @@ if (!$child) {
 // Clear previous screening session data
 unset($_SESSION["mchatr_answers"], $_SESSION["mchatr_notes"], $_SESSION["mchatr_saved_id"]);
 
-$stmtUnread = $pdo->prepare("SELECT COUNT(*) FROM Notification WHERE NUserID = :uid AND NisRead = 0");
+$stmtUnread = $pdo->prepare("SELECT COUNT(*) FROM Notification WHERE UserID = :uid");
 $stmtUnread->execute([':uid' => $activeUserId]);
 $unreadCount = (int)$stmtUnread->fetchColumn();
 ?>

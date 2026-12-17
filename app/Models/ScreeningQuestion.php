@@ -3,26 +3,35 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ScreeningQuestion extends Model
 {
-    protected $table = 'screening_questions';
-    protected $primaryKey = 'question_id';
+    protected $table = 'Screening_Question';
+
+    protected $primaryKey = 'QuestionID';
+
+    public $timestamps = false;
 
     protected $fillable = [
-        'question_number',
-        'question_text',
-        'is_active',
-        'maintained_by',
+        'Ausername',
+        'QuestionNumber',
+        'SQquestionText',
+        'SQactiveStatus',
     ];
 
     protected $casts = [
-        'is_active' => 'boolean',
+        'SQactiveStatus' => 'boolean',
     ];
+
+    public function administrator(): BelongsTo
+    {
+        return $this->belongsTo(Administrator::class, 'Ausername', 'Ausername');
+    }
 
     public function responses(): HasMany
     {
-        return $this->hasMany(QuestionResponse::class, 'question_id', 'question_id');
+        return $this->hasMany(QuestionResponse::class, 'QuestionID', 'QuestionID');
     }
 }

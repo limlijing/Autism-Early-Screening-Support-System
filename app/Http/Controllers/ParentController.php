@@ -8,17 +8,14 @@ use App\Services\ParentModeService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
 /**
- * Parent Mode pages that were moved from routine/parent/*.php.
- * They now show the parent who is signed in, instead of the demo "Mrs Lee".
+ * Parent Mode pages (Home, Profile, Mode Chooser).
  */
 class ParentController extends Controller
 {
-    // "Lim Li Jing" becomes "LL" (same as getInitials() in routine/includes/functions.php)
+    // "Lim Li Jing" becomes "LL"
     public static function initials(string $name): string
     {
         $initials = '';
@@ -33,29 +30,16 @@ class ParentController extends Controller
     }
 
     // ------------------------------------------------------------------
-    // Parent Home (was routine/parent/home.php)
+    // Parent Home
     // ------------------------------------------------------------------
     public function home(Request $request)
     {
-        $parent = $request->user();
+        $parent = $request->user()->load('parentProfile');
 
-        // The child shown on the banner: the parent's first child, if any.
         $child = $this->firstChild($request);
+        $todayDate = today()->toDateString();
+        $today = app(ParentModeService::class)->countActivities($child, $todayDate, $todayDate);
 
-        $today = ['total' => 0, 'Completed' => 0];
-
-        if ($child && Schema::hasTable('routine_activity') && Schema::hasTable('daily_routine')) {
-            $statuses = DB::table('routine_activity')
-                ->join('daily_routine', 'daily_routine.RoutineID', '=', 'routine_activity.routine_id')
-                ->where('routine_activity.child_id', $child->child_id)
-                ->whereDate('daily_routine.RoutineDate', today())
-                ->pluck('routine_activity.status');
-
-            $today['total'] = $statuses->count();
-            $today['Completed'] = $statuses->filter(fn ($status) => $status === 'Completed')->count();
-        }
-
-        // BPPOKU form of the child on the banner: not started, draft or completed.
         $okuApplication = $child ? app(OkuFormService::class)->find($child) : null;
         $oku = match (true) {
             !$okuApplication => ['label' => 'Not filled yet', 'class' => 'new'],
@@ -67,16 +51,17 @@ class ParentController extends Controller
     }
 
     // ------------------------------------------------------------------
-    // Profile (was routine/parent/profile.php)
+    // Profile
     // ------------------------------------------------------------------
     public function profile(Request $request)
     {
-        return view('parent.profile', ['parent' => $request->user()]);
+        return view('parent.profile', ['parent' => $request->user()->load('parentProfile')]);
     }
 
     public function updateProfile(Request $request): RedirectResponse
     {
-        $user = $request->user();
+        $user = $request->user()->load('parentProfile');
+        $profile = $user->parentProfile;
 
         // Form 2: change password
         if ($request->input('action') === 'password') {
@@ -92,51 +77,58 @@ class ParentController extends Controller
                 'confirmPassword.same' => 'New password and confirmation do not match.',
             ]);
 
-            $user->forceFill(['password_hash' => $request->input('newPassword')])->save(); // hashed by the model cast
+            $user->forceFill(['Upassword' => $request->input('newPassword')])->save();
 
-            // New session id after a password change.
             $request->session()->regenerate();
 
             return redirect()->route('parent.profile')->with('message', 'Password changed.');
         }
 
-        // Form 1: personal information
+        // Form 1: personal information (Parent table attributes)
         $request->merge([
             'name' => trim((string) $request->input('name')),
             'email' => strtolower(trim((string) $request->input('email'))),
-            'phone' => trim((string) $request->input('phone')),
+            'address' => trim((string) $request->input('address', '')),
+            'occupation' => trim((string) $request->input('occupation', '')),
+            'mykad' => trim((string) $request->input('mykad', '')),
         ]);
 
         $data = $request->validateWithBag('info', [
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:255',
-                Rule::unique('users', 'email')->ignore($user->user_id, 'user_id')],
-            'phone' => ['nullable', 'string', 'max:20'],
+                Rule::unique('Parent', 'Pemail')->ignore($profile->Pemail, 'Pemail')],
+            'address' => ['nullable', 'string', 'max:255'],
+            'occupation' => ['nullable', 'string', 'max:100'],
+            'mykad' => ['nullable', 'digits:12'],
         ], [
             'name.required' => 'Full name is required.',
             'email.required' => 'Email is required.',
             'email.email' => 'Please enter a valid email address.',
             'email.unique' => 'This email address is already used by another account.',
+            'mykad.digits' => 'MyKad must be 12 digits.',
         ]);
 
-        $user->update([
-            'name' => $data['name'],
-            'email' => $data['email'],
-            'phone_number' => $data['phone'] !== '' ? $data['phone'] : null,
-        ]);
+        DB::table('Parent')
+            ->where('UserID', $user->UserID)
+            ->update([
+                'Pname' => $data['name'],
+                'Pemail' => $data['email'],
+                'Paddress' => $data['address'] !== '' ? $data['address'] : null,
+                'Poccupation' => $data['occupation'] !== '' ? $data['occupation'] : null,
+                'PMyKad' => $data['mykad'] !== '' ? $data['mykad'] : null,
+            ]);
 
         return redirect()->route('parent.profile')->with('message', 'Profile updated.');
     }
 
     // ------------------------------------------------------------------
-    // Choose Parent Mode or Child Mode (was routine/index.php)
+    // Choose Parent Mode or Child Mode
     // ------------------------------------------------------------------
     public function chooseMode(Request $request)
     {
         return view('parent.mode', ['child' => $this->firstChild($request)]);
     }
 
-    // The active child chosen in My Children (or the first child).
     private function firstChild(Request $request): ?Child
     {
         return app(ParentModeService::class)->activeChild($request->user());

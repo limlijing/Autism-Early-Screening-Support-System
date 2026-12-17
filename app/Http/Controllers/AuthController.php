@@ -9,7 +9,9 @@ use App\Services\EmailVerificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -19,7 +21,7 @@ class AuthController extends Controller
     use ThrottlesLogins;
 
     // ------------------------------------------------------------------
-    // Choose sign-in mode (was auth/choosemode.php)
+    // Choose sign-in mode
     // ------------------------------------------------------------------
     public function showChooseMode()
     {
@@ -27,7 +29,7 @@ class AuthController extends Controller
     }
 
     // ------------------------------------------------------------------
-    // Registration (was auth/register.php)
+    // Registration
     // ------------------------------------------------------------------
     public function showRegister()
     {
@@ -42,7 +44,7 @@ class AuthController extends Controller
 
         $validated = $request->validate([
             'full_name' => ['required', 'string', 'max:100'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'email' => ['required', 'email', 'max:255', 'unique:Parent,Pemail'],
             'password' => ['required', 'string', 'min:8'],
             'confirm_password' => ['required', 'same:password'],
         ], [
@@ -57,15 +59,17 @@ class AuthController extends Controller
         try {
             $user = DB::transaction(function () use ($validated) {
                 $user = User::create([
-                    'name' => trim($validated['full_name']),
-                    'email' => $validated['email'],
-                    'password_hash' => $validated['password'], // hashed by the model cast
-                    'is_active' => true,
+                    'Upassword' => $validated['password'], // hashed by the model cast
                 ]);
 
-                ParentProfile::create(['user_id' => $user->user_id]);
+                ParentProfile::create([
+                    'Pemail' => $validated['email'],
+                    'UserID' => $user->UserID,
+                    'Pname' => trim($validated['full_name']),
+                    'Pemailverified' => null,
+                ]);
 
-                return $user;
+                return $user->load('parentProfile');
             });
         } catch (Throwable $e) {
             Log::error('AESS registration failed: ' . $e->getMessage());
@@ -105,7 +109,6 @@ class AuthController extends Controller
             $maskedEmail = substr($name, 0, 1) . '****' . substr($name, -1) . '@' . $domain;
         }
 
-        // The original page shows one notice line under the instructions.
         $notice = (string) (session('success') ?? session('warning') ?? session('error') ?? session('status') ?? '');
 
         return view('auth.check-email', [
@@ -115,7 +118,7 @@ class AuthController extends Controller
     }
 
     // ------------------------------------------------------------------
-    // Parent sign in (was auth/parentlogin.php, which never checked the DB)
+    // Parent sign in
     // ------------------------------------------------------------------
     public function showLogin()
     {
@@ -143,29 +146,22 @@ class AuthController extends Controller
             'email' => 'Invalid email or password.',
         ]);
 
-        if (!Auth::attempt([
-            'email' => $credentials['email'],
-            'password' => $credentials['password'],
-            'is_active' => true,
-        ])) {
+        $parent = ParentProfile::with('user')->where('Pemail', $credentials['email'])->first();
+
+        if (!$parent || !$parent->user || !Hash::check($credentials['password'], $parent->user->Upassword)) {
+            if (!$parent) {
+                Hash::make($credentials['password']);
+            }
             $this->hitLoginThrottle($request, $credentials['email']);
             throw $invalid;
         }
 
-        $user = Auth::user();
-
-        // The administrator account must use the Admin login page.
-        if (!$user->isParent()) {
-            Auth::logout();
-            $this->hitLoginThrottle($request, $credentials['email']);
-            throw $invalid;
-        }
+        $user = $parent->user;
 
         // Correct password, but the email address has not been verified yet.
         if (!$user->hasVerifiedEmail()) {
-            Auth::logout();
             $request->session()->regenerateToken();
-            session(['pending_verification_email' => $user->email]);
+            session(['pending_verification_email' => $parent->Pemail]);
 
             return redirect()
                 ->route('auth.check-email')
@@ -173,24 +169,21 @@ class AuthController extends Controller
         }
 
         $this->clearLoginThrottle($request, $credentials['email']);
+        Auth::login($user);
         $request->session()->regenerate();
 
-        // First login shows the Welcome page, later logins go straight to the dashboard.
-        return redirect()->route(
-            $user->parentProfile->welcome_completed ? 'parent.home' : 'parent.welcome'
-        );
+        $welcomeDone = Cache::get('aess_welcome_' . $user->UserID, false)
+            || $parent->children()->exists();
+
+        return redirect()->route($welcomeDone ? 'parent.home' : 'parent.welcome');
     }
 
     // ------------------------------------------------------------------
-    // Welcome page after first login (was auth/welcome.php)
+    // Welcome page after first login
     // ------------------------------------------------------------------
     public function showWelcome(Request $request)
     {
-        $profile = $request->user()->parentProfile;
-
-        if (!$profile->welcome_completed) {
-            $profile->update(['welcome_completed' => true]);
-        }
+        Cache::forever('aess_welcome_' . $request->user()->UserID, true);
 
         return view('auth.parent-welcome');
     }

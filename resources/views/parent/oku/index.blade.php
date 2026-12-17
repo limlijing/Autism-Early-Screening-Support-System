@@ -18,7 +18,7 @@
         <div class="avatar">{{ \App\Services\ParentModeService::avatar($row->child) }}</div>
 
         <div class="profile-text">
-            <h3>{{ $row->child->child_name }}</h3>
+            <h3>{{ $row->child->Cname }}</h3>
             <small>{{ \App\Services\ParentModeService::childInfo($row->child) }}</small>
 
             <div class="status-line">
@@ -39,7 +39,7 @@
         </div>
 
         <div class="card-buttons">
-            <a class="button button-small" href="{{ route('parent.oku.edit', $row->child->child_id) }}">
+            <a class="button button-small" href="{{ route('parent.oku.edit', $row->child->ChildID) }}">
                 {{ $row->application ? 'Edit' : 'Fill in' }}
             </a>
         </div>

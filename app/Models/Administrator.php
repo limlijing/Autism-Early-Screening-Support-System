@@ -7,27 +7,24 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Administrator extends Model
 {
-    protected $table = 'administrators';
+    protected $table = 'NGO_Administrator';
 
-    protected $primaryKey = 'user_id';
+    protected $primaryKey = 'Ausername';
 
     public $incrementing = false;
 
-    protected $keyType = 'int';
+    protected $keyType = 'string';
+
+    public $timestamps = false;
 
     protected $fillable = [
-        'user_id',
-        'username',
-        'admin_role',
+        'Ausername',
+        'UserID',
     ];
 
-    // Administrator profile belongs to one user.
+    // NGO_Administrator subclass belongs to one User superclass record.
     public function user(): BelongsTo
     {
-        return $this->belongsTo(
-            User::class,
-            'user_id',
-            'user_id'
-        );
+        return $this->belongsTo(User::class, 'UserID', 'UserID');
     }
 }

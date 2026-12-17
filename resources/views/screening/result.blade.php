@@ -10,9 +10,9 @@
     <div>
         <h1>M-CHAT-R TM</h1>
         <p>
-            Screening Result — Child: <strong>{{ $record->child->child_name }}</strong>
-            @if ($record->date_completed)
-                ({{ $record->date_completed->format('d M Y, h:i A') }})
+            Screening Result — Child: <strong>{{ $record->child->Cname }}</strong>
+            @if ($record->SscreeningDate)
+                ({{ $record->SscreeningDate->format('d M Y, h:i A') }})
             @endif
         </p>
     </div>

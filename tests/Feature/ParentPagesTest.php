@@ -6,12 +6,13 @@ use App\Models\Child;
 use App\Models\ParentProfile;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 /**
- * Parent Home + Profile (moved from routine/parent/home.php and profile.php).
+ * Parent Home + Profile tests.
  */
 class ParentPagesTest extends TestCase
 {
@@ -19,40 +20,59 @@ class ParentPagesTest extends TestCase
 
     private function parent(): User
     {
-        $user = User::factory()->create([
-            'name' => 'Lim Li Jing',
-            'email' => 'lijing@example.com',
-            'password_hash' => 'password123',
-            'phone_number' => '012-3456789',
+        $user = User::factory()->create(['Upassword' => 'password123']);
+        ParentProfile::create([
+            'Pemail' => 'lijing@example.com',
+            'UserID' => $user->UserID,
+            'Pname' => 'Lim Li Jing',
+            'Pemailverified' => now(),
+            'Paddress' => '12 Jalan Bunga, Johor',
+            'Poccupation' => 'Teacher',
         ]);
-        ParentProfile::create(['user_id' => $user->user_id, 'welcome_completed' => true]);
+        Cache::forever('aess_welcome_' . $user->UserID, true);
 
-        return $user->fresh();
+        return $user->fresh(['parentProfile']);
     }
 
     public function test_home_shows_the_signed_in_parent_and_child(): void
     {
         $user = $this->parent();
         $child = Child::create([
-            'parent_id' => $user->user_id, 'mykad_number' => '210101011234',
-            'child_name' => 'Aiman', 'date_of_birth' => '2021-01-01', 'gender' => 'Male',
+            'Pemail' => 'lijing@example.com',
+            'CMykad' => '210101011234',
+            'Cname' => 'Aiman',
+            'Cdateofbirth' => '2021-01-01',
+            'Cgender' => 'Male',
         ]);
-        $routine = DB::table('daily_routine')->insertGetId([
-            'child_id' => $child->child_id, 'created_by_user_id' => $user->user_id,
+        $routine = DB::table('Daily_Routine')->insertGetId([
+            'Pemail' => 'lijing@example.com',
+            'ChildID' => $child->ChildID,
+            'RoutineName' => 'Daily Routine',
             'RoutineDate' => today()->toDateString(),
+            'CreatedDateTime' => now(),
         ]);
-        foreach (['Completed', 'Not Started', 'Completed'] as $status) {
-            DB::table('routine_activity')->insert([
-                'routine_id' => $routine, 'child_id' => $child->child_id,
-                'ActivityName' => 'Task', 'ScheduledTime' => '07:00', 'status' => $status,
+        foreach (['Completed', 'Not Started', 'Completed'] as $seq => $status) {
+            $actId = DB::table('Routine_Activity')->insertGetId([
+                'RoutineID' => $routine,
+                'ActivityName' => 'Task ' . ($seq + 1),
+                'ScheduledTime' => '07:00:00',
+                'ActivitySequence' => $seq + 1,
             ]);
+            if ($status !== 'Not Started') {
+                DB::table('Activity_Progress')->insert([
+                    'ActivityID' => $actId,
+                    'ChildID' => $child->ChildID,
+                    'ActivityStatus' => $status,
+                    'UpdateDateTime' => now(),
+                ]);
+            }
         }
 
         $this->actingAs($user)->get(route('parent.home'))
             ->assertOk()
             ->assertSee('Hello, Lim Li Jing!')
             ->assertSee("Let's help Aiman grow and thrive. Today: 2/3 activities done.", false)
-            ->assertSee('LL'); // initials in the header
+            ->assertSee('LL');
     }
 
     public function test_home_works_without_a_child(): void
@@ -68,7 +88,7 @@ class ParentPagesTest extends TestCase
             ->assertOk()
             ->assertSee('value="Lim Li Jing"', false)
             ->assertSee('value="lijing@example.com"', false)
-            ->assertSee('value="012-3456789"', false);
+            ->assertSee('value="12 Jalan Bunga, Johor"', false);
     }
 
     public function test_profile_can_be_updated(): void
@@ -76,25 +96,36 @@ class ParentPagesTest extends TestCase
         $user = $this->parent();
 
         $this->actingAs($user)->post(route('parent.profile.update'), [
-            'action' => 'info', 'name' => 'Li Jing Lim', 'email' => 'NEW@example.com', 'phone' => '019-1111111',
+            'action' => 'info',
+            'name' => 'Li Jing Lim',
+            'email' => 'NEW@example.com',
+            'address' => '99 Jalan Baru, KL',
+            'occupation' => 'Engineer',
         ])->assertRedirect(route('parent.profile'))->assertSessionHas('message', 'Profile updated.');
 
-        $user->refresh();
-        $this->assertSame('Li Jing Lim', $user->name);
-        $this->assertSame('new@example.com', $user->email);
-        $this->assertSame('019-1111111', $user->phone_number);
+        $user->refresh()->load('parentProfile');
+        $this->assertSame('Li Jing Lim', $user->parentProfile->Pname);
+        $this->assertSame('new@example.com', $user->parentProfile->Pemail);
+        $this->assertSame('99 Jalan Baru, KL', $user->parentProfile->Paddress);
+        $this->assertSame('Engineer', $user->parentProfile->Poccupation);
     }
 
     public function test_profile_validation(): void
     {
         $user = $this->parent();
-        User::factory()->create(['email' => 'taken@example.com']);
+        $otherUser = User::factory()->create();
+        ParentProfile::create([
+            'Pemail' => 'taken@example.com',
+            'UserID' => $otherUser->UserID,
+            'Pname' => 'Taken User',
+            'Pemailverified' => now(),
+        ]);
 
         $this->actingAs($user)->post(route('parent.profile.update'), [
-            'action' => 'info', 'name' => '', 'email' => 'taken@example.com', 'phone' => '',
+            'action' => 'info', 'name' => '', 'email' => 'taken@example.com',
         ])->assertSessionHasErrorsIn('info', ['name', 'email']);
 
-        $this->assertSame('Lim Li Jing', $user->fresh()->name);
+        $this->assertSame('Lim Li Jing', $user->fresh(['parentProfile'])->parentProfile->Pname);
     }
 
     public function test_password_can_be_changed(): void
@@ -110,7 +141,7 @@ class ParentPagesTest extends TestCase
             'newPassword' => 'brandnew123', 'confirmPassword' => 'brandnew123',
         ])->assertRedirect(route('parent.profile'))->assertSessionHas('message', 'Password changed.');
 
-        $this->assertTrue(Hash::check('brandnew123', $user->fresh()->password_hash));
+        $this->assertTrue(Hash::check('brandnew123', $user->fresh()->Upassword));
     }
 
     public function test_routine_pages_ask_for_a_child_first(): void
@@ -127,8 +158,11 @@ class ParentPagesTest extends TestCase
     {
         $user = $this->parent();
         Child::create([
-            'parent_id' => $user->user_id, 'mykad_number' => '210101011234',
-            'child_name' => 'Aiman', 'date_of_birth' => '2021-01-01', 'gender' => 'Male',
+            'Pemail' => 'lijing@example.com',
+            'CMykad' => '210101011234',
+            'Cname' => 'Aiman',
+            'Cdateofbirth' => '2021-01-01',
+            'Cgender' => 'Male',
         ]);
 
         $this->actingAs($user)->get(route('parent.home'))->assertSee(route('parent.mode'), false);

@@ -9,35 +9,30 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 /**
- * Replaces the public setup_admin.php page (which let anyone create an admin).
+ * Create an NGO administrator account:
  *
  *   php artisan aess:create-admin admin1
  */
 class CreateAdmin extends Command
 {
     protected $signature = 'aess:create-admin
-                            {username : Login username (max 50 characters)}
-                            {--name=NGO Administrator : Display name}
-                            {--email= : Internal email (default: <username>@aess.local)}';
+                            {username : Login username (max 50 characters)}';
 
     protected $description = 'Create an NGO administrator account';
 
     public function handle(): int
     {
         $username = trim((string) $this->argument('username'));
-        $email = strtolower(trim((string) ($this->option('email') ?: $username . '@aess.local')));
 
         $password = (string) $this->secret('Password (min 8 characters)');
         $confirm = (string) $this->secret('Confirm password');
 
         $validator = Validator::make([
             'username' => $username,
-            'email' => $email,
             'password' => $password,
             'confirm' => $confirm,
         ], [
-            'username' => ['required', 'max:50', 'unique:administrators,username'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'username' => ['required', 'max:50', 'unique:NGO_Administrator,Ausername'],
             'password' => ['required', 'min:8'],
             'confirm' => ['same:password'],
         ]);
@@ -50,20 +45,14 @@ class CreateAdmin extends Command
             return self::FAILURE;
         }
 
-        DB::transaction(function () use ($username, $email, $password) {
+        DB::transaction(function () use ($username, $password) {
             $user = User::create([
-                'name' => (string) $this->option('name'),
-                'email' => $email,
-                'password_hash' => $password, // hashed by the model cast
-                'is_active' => true,
+                'Upassword' => $password,
             ]);
 
-            $user->forceFill(['email_verified_at' => now()])->save();
-
             Administrator::create([
-                'user_id' => $user->user_id,
-                'username' => $username,
-                'admin_role' => 'NGO Administrator',
+                'Ausername' => $username,
+                'UserID' => $user->UserID,
             ]);
         });
 

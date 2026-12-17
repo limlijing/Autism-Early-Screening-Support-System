@@ -8,7 +8,7 @@
     <div>
         <p class="banner-small-title">PARENT HOME</p>
         <h2>Hello, {{ $parent->name }}! 👋</h2>
-        <p>Let's help {{ $child?->child_name ?? 'your child' }} grow and thrive. Today: {{ $today['Completed'] }}/{{ $today['total'] }} activities done.</p>
+        <p>Let's help {{ $child?->Cname ?? 'your child' }} grow and thrive. Today: {{ $today['Completed'] }}/{{ $today['total'] }} activities done.</p>
     </div>
     <div class="banner-picture">@include('parent.partials.child-avatar', ['child' => $child])</div>
 </div>
@@ -33,7 +33,7 @@
         <span>›</span>
     </a>
 
-    <a href="{{ $child ? route('parent.oku.edit', $child->child_id) : route('parent.oku') }}">
+    <a href="{{ $child ? route('parent.oku.edit', $child->ChildID) : route('parent.oku') }}">
         <span class="link-icon">📋</span>
         <span class="link-text">
             <strong>BPPOKU Form <span class="oku-pill oku-pill-{{ $oku['class'] }}">{{ $oku['label'] }}</span></strong>

@@ -13,7 +13,7 @@
 <div class="two-columns">
 
     <div class="card card-center">
-        <h3>{{ $child->child_name }} · {{ $label }}</h3>
+        <h3>{{ $child->Cname }} · {{ $label }}</h3>
 
         <div class="ring" style="--percent: {{ $count['percent'] }}">
             <strong>{{ $count['percent'] }}%</strong>

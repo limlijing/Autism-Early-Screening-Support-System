@@ -7,28 +7,26 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class QuestionResponse extends Model
 {
-    protected $table = 'question_responses';
-    protected $primaryKey = 'response_id';
+    protected $table = 'Screening_Answer';
+
+    protected $primaryKey = 'AnswerID';
+
+    public $timestamps = false;
 
     protected $fillable = [
-        'screening_id',
-        'question_id',
-        'answer_value',
-        'is_active',
-        'observation_note',
-    ];
-
-    protected $casts = [
-        'is_active' => 'boolean',
+        'ScreeningID',
+        'QuestionID',
+        'SAanswerValue',
+        'AnswerNote',
     ];
 
     public function screening(): BelongsTo
     {
-        return $this->belongsTo(ScreeningRecord::class, 'screening_id', 'screening_id');
+        return $this->belongsTo(ScreeningRecord::class, 'ScreeningID', 'ScreeningID');
     }
 
     public function question(): BelongsTo
     {
-        return $this->belongsTo(ScreeningQuestion::class, 'question_id', 'question_id');
+        return $this->belongsTo(ScreeningQuestion::class, 'QuestionID', 'QuestionID');
     }
 }

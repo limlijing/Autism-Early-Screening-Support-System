@@ -11,7 +11,7 @@
         <div class="card profile-card">
             <div class="avatar">{{ \App\Services\ParentModeService::avatar($child) }}</div>
             <div class="profile-text">
-                <h3>{{ $child->child_name }}</h3>
+                <h3>{{ $child->Cname }}</h3>
                 <small>{{ \App\Services\ParentModeService::childInfo($child) }}</small>
             </div>
             <span class="badge">⭐ {{ (int) $child->stars }} stars</span>

@@ -8,55 +8,27 @@ $adminUserId = $_SESSION["admin_id"] ?? $_SESSION["user_id"] ?? null;
 
 if (!$adminUserId) {
     try {
-        $adminUserId = $pdo->query("SELECT user_id FROM administrators LIMIT 1")->fetchColumn();
+        $adminUserId = $pdo->query("SELECT UserID FROM NGO_Administrator LIMIT 1")->fetchColumn();
     } catch (PDOException $e) {
-        try {
-            $adminUserId = $pdo->query("SELECT NUserID FROM ngo_administrator LIMIT 1")->fetchColumn();
-        } catch (PDOException $e2) {
-            $adminUserId = 1;
-        }
+        $adminUserId = 1;
     }
     if (!$adminUserId) {
         $adminUserId = 1;
     }
 }
 
-// Handle Mark Single as Read / Mark All as Read
-if ($_SERVER["REQUEST_METHOD"] === "POST") {
-    if (isset($_POST["mark_read_id"])) {
-        $notifId = (int)$_POST["mark_read_id"];
-        $stmt = $pdo->prepare("UPDATE Notification SET NisRead = 1 WHERE NotificationID = :nid AND NUserID = :uid");
-        $stmt->execute([':nid' => $notifId, ':uid' => $adminUserId]);
-    } elseif (isset($_POST["mark_all_read"])) {
-        $stmt = $pdo->prepare("UPDATE Notification SET NisRead = 1 WHERE NUserID = :uid AND NisRead = 0");
-        $stmt->execute([':uid' => $adminUserId]);
-    }
-    $redirectFilter = isset($_GET["filter"]) && $_GET["filter"] === "unread" ? "?filter=unread" : "";
-    header("Location: admin_notification.php" . $redirectFilter);
-    exit;
-}
-
 $filter = (isset($_GET["filter"]) && $_GET["filter"] === "unread") ? "unread" : "all";
 
-$stmtUnread = $pdo->prepare("SELECT COUNT(*) FROM Notification WHERE NUserID = :uid AND NisRead = 0");
+$stmtUnread = $pdo->prepare("SELECT COUNT(*) FROM Notification WHERE UserID = :uid");
 $stmtUnread->execute([':uid' => $adminUserId]);
 $unreadCount = (int)$stmtUnread->fetchColumn();
 
-if ($filter === "unread") {
-    $stmtList = $pdo->prepare("
-        SELECT NotificationID, NotificationMessage, NotificationDate, NisRead
-        FROM Notification
-        WHERE NUserID = :uid AND NisRead = 0
-        ORDER BY NotificationDate DESC, NotificationID DESC
-    ");
-} else {
-    $stmtList = $pdo->prepare("
-        SELECT NotificationID, NotificationMessage, NotificationDate, NisRead
-        FROM Notification
-        WHERE NUserID = :uid
-        ORDER BY NotificationDate DESC, NotificationID DESC
-    ");
-}
+$stmtList = $pdo->prepare("
+    SELECT NotificationID, NotificationMessage, NotificationDate
+    FROM Notification
+    WHERE UserID = :uid
+    ORDER BY NotificationDate DESC, NotificationID DESC
+");
 $stmtList->execute([':uid' => $adminUserId]);
 $notifications = $stmtList->fetchAll(PDO::FETCH_ASSOC);
 ?>
@@ -121,7 +93,7 @@ $notifications = $stmtList->fetchAll(PDO::FETCH_ASSOC);
             <div style="display:flex; flex-direction:column; gap:12px;">
                 <?php foreach ($notifications as $item): ?>
                     <?php
-                    $isUnread = ((int)$item["NisRead"] === 0);
+                    $isUnread = true;
                     $isHighRisk = (stripos($item["NotificationMessage"], "High Risk") !== false);
                     ?>
                     <div class="card" style="display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; border-left: 4px solid <?php echo $isHighRisk ? '#ef4444' : ($isUnread ? 'var(--primary)' : '#e5e7eb'); ?>; opacity: <?php echo $isUnread ? '1' : '0.78'; ?>;">

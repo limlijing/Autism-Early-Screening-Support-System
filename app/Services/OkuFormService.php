@@ -9,10 +9,6 @@ use Illuminate\Support\Str;
 
 /**
  * BPPOKU (Pindaan 2019) Bahagian A - Biodata Pemohon.
- *
- * The form is for the child (the applicant). The parent is the "Waris Terdekat".
- * Everything we already know (child profile + parent profile) is filled in
- * automatically the first time; after that the saved form is shown.
  */
 class OkuFormService
 {
@@ -47,19 +43,14 @@ class OkuFormService
         'W.P. Kuala Lumpur', 'W.P. Labuan', 'W.P. Putrajaya',
     ];
 
-    // Every column the parent can edit.
     public const FIELDS = [
-        // Maklumat Peribadi
         'mykad_no', 'army_no', 'full_name', 'marital_status', 'children_count',
         'home_phone', 'office_phone', 'mobile_phone', 'email',
         'mailing_address', 'city', 'postcode', 'state',
-        // Maklumat Pendidikan
         'education_level', 'education_other', 'study_field', 'institution_name',
-        // Maklumat Pekerjaan
         'employment_sector', 'employment_status', 'occupation', 'employer_name', 'employer_phone',
         'employer_address', 'employer_city', 'employer_postcode', 'employer_state',
         'income_range', 'other_income', 'needs_job',
-        // Maklumat Waris Terdekat
         'waris_mykad', 'waris_passport', 'waris_name', 'waris_nationality', 'waris_nationality_other',
         'waris_relationship', 'waris_relationship_other', 'waris_occupation', 'waris_income_range',
         'waris_address', 'waris_postcode', 'waris_city', 'waris_state',
@@ -67,8 +58,6 @@ class OkuFormService
         'waris_mailing_address', 'waris_mailing_postcode', 'waris_mailing_city', 'waris_mailing_state',
     ];
 
-    // Fields that must be filled before the form counts as "Completed".
-    // (A leaf can be satisfied by one of several fields, e.g. MyKad or Passport.)
     public const REQUIRED = [
         'mykad_no' => 'No. MyKad/MyKid',
         'full_name' => 'Nama Penuh',
@@ -96,13 +85,9 @@ class OkuFormService
 
     public function find(Child $child): ?OkuApplication
     {
-        return OkuApplication::where('child_id', $child->child_id)->first();
+        return OkuApplication::where('ChildID', $child->ChildID)->first();
     }
 
-    /**
-     * The values shown in the form: the saved application if there is one,
-     * if not what we already know about the child and the parent.
-     */
     public function values(Child $child, User $parent, ?OkuApplication $application): array
     {
         if ($application) {
@@ -116,7 +101,6 @@ class OkuFormService
         );
     }
 
-    // Which fields were filled in by us (shown with a "pre-filled" hint).
     public function prefilledKeys(Child $child, User $parent): array
     {
         $known = array_merge($this->fromChild($child, $parent), $this->fromParent($parent));
@@ -127,16 +111,14 @@ class OkuFormService
     private function fromChild(Child $child, User $parent): array
     {
         $profile = $parent->parentProfile;
-        $address = $this->splitAddress((string) $profile?->address);
-        $isMinor = $child->date_of_birth && $child->date_of_birth->age < 18;
+        $address = $this->splitAddress((string) $profile?->Paddress);
+        $isMinor = $child->Cdateofbirth && $child->Cdateofbirth->age < 18;
 
         $data = [
-            'mykad_no' => $child->mykad_number,
-            'full_name' => $child->child_name,
-            // contact details: the parent's, because the child has none of their own
-            'mobile_phone' => $parent->phone_number,
-            'email' => $parent->email,
-            'mailing_address' => $profile?->address,
+            'mykad_no' => $child->CMykad,
+            'full_name' => $child->Cname,
+            'email' => $profile?->Pemail,
+            'mailing_address' => $profile?->Paddress,
             'postcode' => $address['postcode'],
             'state' => $address['state'],
         ];
@@ -157,29 +139,30 @@ class OkuFormService
     private function fromParent(User $parent): array
     {
         $profile = $parent->parentProfile;
-        $address = $this->splitAddress((string) $profile?->address);
+        $address = $this->splitAddress((string) $profile?->Paddress);
 
         $data = [
-            'waris_name' => $parent->name,
+            'waris_mykad' => $profile?->PMyKad,
+            'waris_name' => $profile?->Pname,
             'waris_nationality' => 'Malaysia',
-            'waris_occupation' => $profile?->occupation,
-            'waris_mobile_phone' => $parent->phone_number,
-            'waris_email' => $parent->email,
-            'waris_address' => $profile?->address,
+            'waris_occupation' => $profile?->Poccupation,
+            'waris_email' => $profile?->Pemail,
+            'waris_address' => $profile?->Paddress,
             'waris_postcode' => $address['postcode'],
             'waris_state' => $address['state'],
-            'waris_mailing_address' => $profile?->address,
+            'waris_mailing_address' => $profile?->Paddress,
             'waris_mailing_postcode' => $address['postcode'],
             'waris_mailing_state' => $address['state'],
         ];
 
-        // Another child already has a form: the parent's details are the same, so reuse them.
-        $other = OkuApplication::where('parent_id', $parent->user_id)->latest('updated_at')->first();
+        if ($profile) {
+            $other = OkuApplication::where('Pemail', $profile->Pemail)->latest('updated_at')->first();
 
-        if ($other) {
-            foreach ($other->only(array_filter(self::FIELDS, fn ($f) => str_starts_with($f, 'waris_'))) as $key => $value) {
-                if ($value !== null && $value !== '') {
-                    $data[$key] = $value;
+            if ($other) {
+                foreach ($other->only(array_filter(self::FIELDS, fn ($f) => str_starts_with($f, 'waris_'))) as $key => $value) {
+                    if ($value !== null && $value !== '') {
+                        $data[$key] = $value;
+                    }
                 }
             }
         }
@@ -187,7 +170,6 @@ class OkuFormService
         return $data;
     }
 
-    // Best effort: the profile address is one line, so we only look for a 5-digit postcode and a state name.
     private function splitAddress(string $address): array
     {
         $postcode = preg_match('/\b(\d{5})\b/', $address, $match) ? $match[1] : null;
@@ -200,7 +182,6 @@ class OkuFormService
             }
         }
 
-        // "Kuala Lumpur" / "Pulau Pinang" written in a different way
         if (!$state && preg_match('/kuala lumpur|\bKL\b/i', $address)) {
             $state = 'W.P. Kuala Lumpur';
         }
@@ -211,7 +192,6 @@ class OkuFormService
         return ['postcode' => $postcode, 'state' => $state];
     }
 
-    // The required fields that are still empty (label list).
     public function missing(array $values): array
     {
         $missing = [];
@@ -227,7 +207,6 @@ class OkuFormService
         return $missing;
     }
 
-    // 0-100
     public function percent(array $values): int
     {
         $total = count(self::REQUIRED);
@@ -235,12 +214,10 @@ class OkuFormService
         return (int) round(($total - count($this->missing($values))) / $total * 100);
     }
 
-    // Save (add or update) the form of this child.
     public function save(Child $child, User $parent, array $data): OkuApplication
     {
         $values = array_merge(array_fill_keys(self::FIELDS, null), $data);
 
-        // Alternative fields only matter when "Lain-lain" is chosen.
         if ($values['education_level'] !== 'Lain-lain') {
             $values['education_other'] = null;
         }
@@ -254,13 +231,12 @@ class OkuFormService
         $status = $this->missing($values) ? self::STATUS_DRAFT : self::STATUS_COMPLETED;
 
         $application = OkuApplication::updateOrCreate(
-            ['child_id' => $child->child_id],
-            $values + ['parent_id' => $parent->user_id, 'status' => $status],
+            ['ChildID' => $child->ChildID],
+            $values + ['Pemail' => $parent->parentProfile->Pemail, 'status' => $status],
         );
 
-        // The child profile has no MyKad field in My Children: remember it there too.
-        if (!$child->mykad_number && $values['mykad_no']) {
-            $child->forceFill(['mykad_number' => $values['mykad_no']])->save();
+        if (!$child->CMykad && $values['mykad_no']) {
+            $child->forceFill(['CMykad' => $values['mykad_no']])->save();
         }
 
         return $application;

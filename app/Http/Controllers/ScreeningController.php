@@ -4,9 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Administrator;
 use App\Models\QuestionResponse;
-use App\Models\RiskCategory;
 use App\Models\ScreeningQuestion;
 use App\Models\ScreeningRecord;
+use App\Models\ScreeningResult;
 use App\Models\SystemNotification;
 use App\Services\ParentModeService;
 use Illuminate\Http\RedirectResponse;
@@ -30,13 +30,14 @@ class ScreeningController extends Controller
         // Clear any unfinished session answers
         $request->session()->forget(['mchatr_answers', 'mchatr_notes', 'mchatr_saved_id']);
 
-        $latestRecord = ScreeningRecord::where('child_id', $child->child_id)
-            ->where('status', 'Completed')
-            ->orderByDesc('date_completed')
-            ->orderByDesc('screening_id')
+        $latestRecord = ScreeningRecord::with('result')
+            ->where('ChildID', $child->ChildID)
+            ->where('Sstatus', 'Completed')
+            ->orderByDesc('SscreeningDate')
+            ->orderByDesc('ScreeningID')
             ->first();
 
-        $totalQuestions = ScreeningQuestion::where('is_active', 1)->count();
+        $totalQuestions = ScreeningQuestion::where('SQactiveStatus', 1)->count();
 
         return view('screening.start', compact('parent', 'child', 'latestRecord', 'totalQuestions'));
     }
@@ -50,14 +51,14 @@ class ScreeningController extends Controller
             return redirect()->route('parent.children');
         }
 
-        $questions = ScreeningQuestion::where('is_active', 1)
-            ->orderBy('question_number')
+        $questions = ScreeningQuestion::where('SQactiveStatus', 1)
+            ->orderBy('QuestionNumber')
             ->get()
             ->values();
 
         $totalQuestions = $questions->count();
         if ($totalQuestions === 0) {
-            abort(500, 'No active questions found in screening_questions table.');
+            abort(500, 'No active questions found in Screening_Question table.');
         }
 
         $step = max(1, min($step, $totalQuestions));
@@ -66,8 +67,8 @@ class ScreeningController extends Controller
         $answers = $request->session()->get('mchatr_answers', []);
         $notes = $request->session()->get('mchatr_notes', []);
 
-        $selectedAnswer = $answers[$currentQuestion->question_number] ?? '';
-        $savedNote = $notes[$currentQuestion->question_number] ?? '';
+        $selectedAnswer = $answers[$currentQuestion->QuestionNumber] ?? '';
+        $savedNote = $notes[$currentQuestion->QuestionNumber] ?? '';
         $answeredCount = count($answers);
         $progressPct = (int) round(($answeredCount / $totalQuestions) * 100);
 
@@ -86,15 +87,15 @@ class ScreeningController extends Controller
 
     public function answer(Request $request, int $step): RedirectResponse
     {
-        $questions = ScreeningQuestion::where('is_active', 1)
-            ->orderBy('question_number')
+        $questions = ScreeningQuestion::where('SQactiveStatus', 1)
+            ->orderBy('QuestionNumber')
             ->get()
             ->values();
 
         $totalQuestions = $questions->count();
         $step = max(1, min($step, $totalQuestions));
         $currentQuestion = $questions[$step - 1];
-        $qNum = $currentQuestion->question_number;
+        $qNum = $currentQuestion->QuestionNumber;
 
         $answers = $request->session()->get('mchatr_answers', []);
         $notes = $request->session()->get('mchatr_notes', []);
@@ -128,8 +129,8 @@ class ScreeningController extends Controller
         $parent = $request->user();
         $child = app(ParentModeService::class)->activeChild($parent);
 
-        $questions = ScreeningQuestion::where('is_active', 1)
-            ->orderBy('question_number')
+        $questions = ScreeningQuestion::where('SQactiveStatus', 1)
+            ->orderBy('QuestionNumber')
             ->get();
 
         $answers = $request->session()->get('mchatr_answers', []);
@@ -149,8 +150,8 @@ class ScreeningController extends Controller
         $score = 0;
 
         foreach ($questions as $q) {
-            $ans = $answers[$q->question_number] ?? 'Yes';
-            if (in_array($q->question_number, $reverseQuestions, true)) {
+            $ans = $answers[$q->QuestionNumber] ?? 'Yes';
+            if (in_array($q->QuestionNumber, $reverseQuestions, true)) {
                 if ($ans === 'Yes') {
                     $score++;
                 }
@@ -161,84 +162,79 @@ class ScreeningController extends Controller
             }
         }
 
+        // PDF Data Dictionary p. 67: SRriskLevel values are Low, Moderate, or High
         if ($score <= 2) {
+            $riskLevel = 'Low';
             $riskLabel = 'Low Risk';
         } elseif ($score <= 7) {
+            $riskLevel = 'Moderate';
             $riskLabel = 'Moderate Risk';
         } else {
+            $riskLevel = 'High';
             $riskLabel = 'High Risk';
         }
 
-        $record = DB::transaction(function () use ($parent, $child, $questions, $answers, $notes, $score, $riskLabel) {
+        $record = DB::transaction(function () use ($parent, $child, $questions, $answers, $notes, $score, $riskLevel, $riskLabel) {
             $record = ScreeningRecord::create([
-                'child_id' => $child->child_id,
-                'parent_user_id' => $parent->user_id,
-                'date_completed' => now(),
-                'total_score' => $score,
-                'risk_level' => $riskLabel,
-                'status' => 'Completed',
+                'ChildID' => $child->ChildID,
+                'SscreeningDate' => now(),
+                'Sstatus' => 'Completed',
+            ]);
+
+            ScreeningResult::create([
+                'ScreeningID' => $record->ScreeningID,
+                'SRscore' => $score,
+                'SRriskLevel' => $riskLevel,
             ]);
 
             foreach ($questions as $q) {
-                $qNum = $q->question_number;
+                $qNum = $q->QuestionNumber;
+                $note = mb_substr((string) ($notes[$qNum] ?? ''), 0, 255);
                 QuestionResponse::create([
-                    'screening_id' => $record->screening_id,
-                    'question_id' => $q->question_id,
-                    'answer_value' => $answers[$qNum],
-                    'is_active' => 1,
-                    'observation_note' => ($notes[$qNum] ?? '') !== '' ? $notes[$qNum] : null,
+                    'ScreeningID' => $record->ScreeningID,
+                    'QuestionID' => $q->QuestionID,
+                    'SAanswerValue' => $answers[$qNum],
+                    'AnswerNote' => $note !== '' ? $note : null,
                 ]);
             }
 
-            $message = "M-CHAT-R Screening ({$riskLabel}, Score: {$score}/{$questions->count()}) completed for {$child->child_name}.";
+            $message = "M-CHAT-R Screening ({$riskLabel}, Score: {$score}/{$questions->count()}) completed for {$child->Cname}.";
 
             // Notify Parent
             SystemNotification::create([
-                'user_id' => $parent->user_id,
-                'message' => $message,
-                'notification_type' => 'ScreeningResult',
-                'data' => [
-                    'screening_id' => $record->screening_id,
-                    'child_id' => $child->child_id,
-                    'risk_level' => $riskLabel,
-                    'score' => $score,
-                ],
+                'UserID' => $parent->UserID,
+                'NotificationMessage' => $message,
+                'NotificationDate' => now(),
             ]);
 
-            // Notify Administrators (especially for High Risk / Screening monitoring)
-            $adminUserIds = Administrator::pluck('user_id');
+            // Notify Administrators
+            $adminUserIds = Administrator::pluck('UserID');
             foreach ($adminUserIds as $adminId) {
                 SystemNotification::create([
-                    'user_id' => $adminId,
-                    'message' => "[Parent: {$parent->name}] {$message}",
-                    'notification_type' => $riskLabel === 'High Risk' ? 'HighRiskAlert' : 'ScreeningResult',
-                    'data' => [
-                        'screening_id' => $record->screening_id,
-                        'child_id' => $child->child_id,
-                        'risk_level' => $riskLabel,
-                        'score' => $score,
-                    ],
+                    'UserID' => $adminId,
+                    'NotificationMessage' => "[Parent: {$parent->name}] {$message}",
+                    'NotificationDate' => now(),
                 ]);
             }
 
             return $record;
         });
 
-        $request->session()->put('mchatr_saved_id', $record->screening_id);
+        $request->session()->put('mchatr_saved_id', $record->ScreeningID);
 
-        return redirect()->route('parent.screening.result', ['record' => $record->screening_id]);
+        return redirect()->route('parent.screening.result', ['record' => $record->ScreeningID]);
     }
 
     public function result(Request $request, ScreeningRecord $record): View
     {
         $parent = $request->user();
-        abort_unless((int) $record->parent_user_id === (int) $parent->user_id, 403);
+        $record->load(['child', 'result', 'responses.question']);
 
-        $record->load(['child', 'responses.question']);
+        abort_unless($record->child && $record->child->Pemail === $parent->parentProfile->Pemail, 403);
 
-        $score = (int) $record->total_score;
-        $risk = $record->risk_level;
-        $riskDatabase = str_replace(' Risk', '', $risk);
+        $score = (int) ($record->result?->SRscore ?? 0);
+        $riskDatabase = $record->result?->SRriskLevel ?? 'Low';
+        $risk = str_ends_with($riskDatabase, 'Risk') ? $riskDatabase : ($riskDatabase . ' Risk');
         $totalQuestions = max(1, $record->responses->count());
 
         if ($score <= 2) {
@@ -255,17 +251,15 @@ class ScreeningController extends Controller
             $needleAngle = 30 + ((($score - 8) / 12) * 55);
         }
 
-        $category = RiskCategory::where('risk_label', $risk)->first();
-
-        if ($risk === 'Low Risk') {
+        if ($riskDatabase === 'Low') {
             $explanation = 'The screening result indicates a low risk for Autism Spectrum Disorder (ASD). No immediate follow-up testing is needed at this time.';
-            $recommendation = $category?->recommendations ?? 'Continue standard developmental monitoring and repeat screening at the recommended age.';
-        } elseif ($risk === 'Moderate Risk') {
+            $recommendation = 'Low risk for Autism Spectrum Disorder (ASD). Continue routine monitoring of your child development.';
+        } elseif ($riskDatabase === 'Moderate') {
             $explanation = 'The screening result indicates a moderate risk for Autism Spectrum Disorder (ASD). Additional information is needed to accurately assess your child\'s development profile.';
-            $recommendation = $category?->recommendations ?? 'Additional follow-up screening is recommended before further assessment.';
+            $recommendation = 'Moderate risk. A follow-up M-CHAT-R/F interview is recommended, and you should discuss the results with a doctor or a child development specialist.';
         } else {
             $explanation = 'The screening result indicates a high risk for Autism Spectrum Disorder (ASD). Secondary follow-up questions are not required.';
-            $recommendation = $category?->recommendations ?? 'Direct referral for formal diagnostic evaluation is recommended.';
+            $recommendation = 'High risk. Please refer your child immediately to a paediatrician or a child development clinic for further diagnostic evaluation.';
         }
 
         return view('screening.result', compact(

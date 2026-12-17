@@ -4,42 +4,47 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
 
 class Child extends Model
 {
-    protected $table = 'children';
+    protected $table = 'Child';
 
-    protected $primaryKey = 'child_id';
+    protected $primaryKey = 'ChildID';
 
     protected $keyType = 'int';
 
+    public $timestamps = false;
+
     protected $fillable = [
-        'parent_id',
-        'mykad_number',
-        'child_name',
-        'date_of_birth',
-        'gender',
-        'photo_path',
-        'communication_type',
-        'diagnosis_level',
-        'notes',
-        'stars',
+        'Pemail',
+        'Cname',
+        'Cdateofbirth',
+        'Cgender',
+        'Cnotes',
+        'Cphoto',
+        'CMykad',
+        'Crace',
     ];
 
     protected function casts(): array
     {
         return [
-            'date_of_birth' => 'date',
+            'Cdateofbirth' => 'date',
         ];
     }
 
-    // Each child belongs to one parent.
+    // Each Child belongs to exactly one Parent.
     public function parentProfile(): BelongsTo
     {
-        return $this->belongsTo(
-            ParentProfile::class,
-            'parent_id',
-            'user_id'
-        );
+        return $this->belongsTo(ParentProfile::class, 'Pemail', 'Pemail');
+    }
+
+    // Live star balance computed from the Reward table (SUM of StarAwarded).
+    public function getStarsAttribute(): int
+    {
+        return max(0, (int) DB::table('Reward')
+            ->where('ChildID', $this->ChildID)
+            ->sum('StarAwarded'));
     }
 }

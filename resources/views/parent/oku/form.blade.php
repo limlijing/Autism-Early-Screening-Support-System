@@ -1,5 +1,5 @@
-@php($title = 'BPPOKU Form: ' . $child->child_name)
-@extends('parent.layout', ['pageTitle' => 'BPPOKU Form', 'pageCss' => 'parent_oku.css', 'active' => 'oku', 'breadcrumb' => '<a href="' . route('parent.home') . '">Parent Home</a> / <a href="' . route('parent.oku') . '">BPPOKU Form</a> / ' . e($child->child_name)])
+@php($title = 'BPPOKU Form: ' . $child->Cname)
+@extends('parent.layout', ['pageTitle' => 'BPPOKU Form', 'pageCss' => 'parent_oku.css', 'active' => 'oku', 'breadcrumb' => '<a href="' . route('parent.home') . '">Parent Home</a> / <a href="' . route('parent.oku') . '">BPPOKU Form</a> / ' . e($child->Cname)])
 
 @section('content')
 @php($S = \App\Services\OkuFormService::class)
@@ -8,7 +8,7 @@
 <div class="title-row">
     <div>
         <h1>BPPOKU &ndash; Bahagian A</h1>
-        <p class="page-subtitle">Biodata Pemohon for <strong>{{ $child->child_name }}</strong>
+        <p class="page-subtitle">Biodata Pemohon for <strong>{{ $child->Cname }}</strong>
             (hendaklah diisi oleh Pemohon / Wakil / Waris Terdekat)</p>
     </div>
     @if ($application)
@@ -34,7 +34,7 @@
     </div>
 @endif
 
-<form method="post" action="{{ route('parent.oku.save', $child->child_id) }}" id="okuForm" novalidate>
+<form method="post" action="{{ route('parent.oku.save', $child->ChildID) }}" id="okuForm" novalidate>
     @csrf
 
     {{-- ======================= MAKLUMAT PERIBADI ======================= --}}

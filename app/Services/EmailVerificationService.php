@@ -21,12 +21,12 @@ class EmailVerificationService
 
         DB::transaction(function () use ($user, $token) {
             DB::table('email_verifications')
-                ->where('user_id', $user->user_id)
+                ->where('UserID', $user->UserID)
                 ->whereNull('verified_at')
                 ->delete();
 
             DB::table('email_verifications')->insert([
-                'user_id'    => $user->user_id,
+                'UserID'     => $user->UserID,
                 'token_hash' => hash('sha256', $token),
                 'expires_at' => now()->addHours(24),
                 'created_at' => now(),

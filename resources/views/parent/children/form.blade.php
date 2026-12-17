@@ -1,10 +1,11 @@
-{{-- Was routine/parent/child_form.php --}}
+{{-- Add / Edit Child Profile (Child table: ChildID, Cname, Cdateofbirth, Cgender, Cnotes, Cphoto, CMykad, Crace) --}}
 @php($title = $child ? 'Edit Child' : 'Add Child')
-@php($name = old('name', $child?->child_name ?? ''))
-@php($dob = old('dob', $child?->date_of_birth?->format('Y-m-d') ?? ''))
-@php($gender = old('gender', $child?->gender ?? 'Female'))
-@php($diagnosis = old('diagnosis', $child?->diagnosis_level ?? ''))
-@php($notes = old('notes', $child?->notes ?? ''))
+@php($name = old('name', $child?->Cname ?? ''))
+@php($dob = old('dob', $child?->Cdateofbirth?->format('Y-m-d') ?? ''))
+@php($gender = old('gender', $child?->Cgender ?? 'Female'))
+@php($mykad = old('mykad', $child?->CMykad ?? ''))
+@php($race = old('race', $child?->Crace ?? ''))
+@php($notes = old('notes', $child?->Cnotes ?? ''))
 
 @extends('parent.layout', ['pageTitle' => $title, 'pageCss' => 'parent_child_form.css', 'active' => 'children', 'breadcrumb' => '<a href="' . route('parent.home') . '">Parent Home</a> / <a href="' . route('parent.children') . '">My Children</a> / ' . $title])
 
@@ -22,9 +23,9 @@
 @endif
 
 <form method="post" enctype="multipart/form-data" class="two-columns"
-      action="{{ $child ? route('parent.children.update', $child->child_id) : route('parent.children.store') }}">
+      action="{{ $child ? route('parent.children.update', $child->ChildID) : route('parent.children.store') }}">
     @csrf
-    <input type="hidden" name="id" value="{{ $child?->child_id ?? 0 }}">
+    <input type="hidden" name="id" value="{{ $child?->ChildID ?? 0 }}">
 
     <div class="card">
         <h3>Photo</h3>
@@ -58,13 +59,20 @@
             </label>
         </div>
 
-        <label class="form-group">Diagnosis
-            <select name="diagnosis">
-                @foreach (\App\Services\ParentModeService::DIAGNOSIS_LIST as $item)
-                    <option {{ $item === $diagnosis ? 'selected' : '' }}>{{ $item }}</option>
-                @endforeach
-            </select>
-        </label>
+        <div class="form-row">
+            <label class="form-group">MyKad / MyKid (optional, 12 digits)
+                <input type="text" name="mykad" maxlength="12" value="{{ $mykad }}">
+            </label>
+
+            <label class="form-group">Race (optional)
+                <select name="race">
+                    <option value="">-- Select --</option>
+                    @foreach (\App\Services\ParentModeService::RACE_LIST as $item)
+                        <option value="{{ $item }}" {{ $item === $race ? 'selected' : '' }}>{{ $item }}</option>
+                    @endforeach
+                </select>
+            </label>
+        </div>
 
         <label class="form-group">Additional notes
             <textarea name="notes" rows="3" maxlength="255">{{ $notes }}</textarea>
