@@ -1,75 +1,102 @@
 @php
-    $menu = [
-        'accounts'  => [route('admin.accounts'),  'Account Management'],
-        'dashboard' => [route('admin.dashboard'), 'Statistics'],
-        'records'   => [route('admin.records'),   'Screening Records'],
-        'history'   => [route('admin.history'),   'Screening History'],
-        'reports'   => [route('admin.report'),    'Reports'],
-        'notes'     => [route('admin.notes'),     'Recommendation Notes'],
-        'questions' => [route('admin.questions'), 'Screening Questions'],
-        'notifications' => [route('admin.notifications'), 'Notifications'],
+    $mainMenu = [
+        'dashboard' => [route('admin.dashboard'), 'Dashboard',            'bi-grid-1x2'],
+        'accounts'  => [route('admin.accounts'),  'Account Management',   'bi-people'],
+        'records'   => [route('admin.records'),   'Screening Records',    'bi-clipboard2-pulse'],
+        'history'   => [route('admin.history'),   'Screening History',    'bi-clock-history'],
+        'notes'     => [route('admin.notes'),     'Recommendation Notes', 'bi-chat-left-text'],
+        'reports'   => [route('admin.report'),    'Reports',              'bi-file-earmark-bar-graph'],
     ];
-    $adminUsername = auth()->user()?->administrator?->Ausername ?? auth()->user()?->name ?? 'Admin';
+
+    $adminMenu = [
+        'questions'     => [route('admin.questions'),     'Screening Questions', 'bi-list-check'],
+        'notifications' => [route('admin.notifications'), 'Notifications',       'bi-bell'],
+    ];
+
+    $adminUsername = auth()->user()?->administrator?->Ausername ?? 'admin';
+    $adminInitial  = strtoupper(mb_substr($adminUsername, 0, 1));
+    $notifCount    = auth()->id()
+        ? \Illuminate\Support\Facades\DB::table('notification')->where('UserID', auth()->id())->count()
+        : 0;
 @endphp
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ $pageTitle ?? 'NGO Mode' }} | AESS NGO Mode</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link href="{{ asset('aess/ngo/ngo.css') }}" rel="stylesheet">
 </head>
 <body>
-<nav class="navbar top-bar px-3">
-    <span class="navbar-brand mb-0 fw-bold">Early Support <small class="text-muted fw-normal">| NGO Mode</small></span>
-    <span class="text-muted small">Logged in as <strong>{{ $adminUsername }}</strong></span>
-</nav>
-<div class="container-fluid">
-    <div class="row">
-        <!-- Left menu -->
-        <aside class="col-md-3 col-lg-2 side-menu py-3 no-print">
-            @foreach ($menu as $key => [$link, $label])
-                <a href="{{ $link }}" class="menu-link {{ ($activePage ?? '') === $key ? 'active' : '' }}">{{ $label }}</a>
+    <div class="ngo-shell">
+        <!-- Solid Left Sidebar -->
+        <aside class="side-menu no-print">
+            <a href="{{ route('admin.dashboard') }}" class="sidebar-brand">
+                <span class="sidebar-brand-icon"><i class="bi bi-heart-pulse"></i></span>
+                <span>Early Support</span>
+            </a>
+
+            @foreach ($mainMenu as $key => [$link, $label, $icon])
+                <a href="{{ $link }}" class="menu-link {{ ($activePage ?? '') === $key ? 'active' : '' }}">
+                    <i class="bi {{ $icon }}"></i>
+                    <span>{{ $label }}</span>
+                </a>
             @endforeach
-            <hr>
-            <form method="POST" action="{{ route('logout') }}" class="m-0">
-                @csrf
-                <button type="submit" class="menu-link border-0 bg-transparent w-100 text-start">Logout</button>
-            </form>
+
+            <div class="sidebar-section-label">Administration</div>
+            @foreach ($adminMenu as $key => [$link, $label, $icon])
+                <a href="{{ $link }}" class="menu-link {{ ($activePage ?? '') === $key ? 'active' : '' }}">
+                    <i class="bi {{ $icon }}"></i>
+                    <span>{{ $label }}</span>
+                </a>
+            @endforeach
+
+            <div class="sidebar-footer">
+                <form method="POST" action="{{ route('logout') }}" class="m-0">
+                    @csrf
+                    <button type="submit" class="menu-link border-0 bg-transparent">
+                        <i class="bi bi-box-arrow-left"></i>
+                        <span>Logout</span>
+                    </button>
+                </form>
+            </div>
         </aside>
 
-        <!-- Page content starts here -->
-        <main class="col-md-9 col-lg-10 py-4 px-4">
-            <h2 class="page-title mb-3">{{ $pageTitle ?? 'NGO Mode' }}</h2>
+        <!-- Right Content Column -->
+        <div class="ngo-main-wrap">
+            <header class="top-bar no-print">
+                <form method="GET" action="{{ route('admin.dashboard') }}" class="top-search m-0">
+                    <i class="bi bi-search"></i>
+                    <input type="text" name="q" value="{{ request('q') }}" placeholder="Search child or parent...">
+                </form>
 
-            @if (session('success'))
-                <div class="alert alert-success alert-dismissible fade show" role="alert">
-                    {{ session('success') }}
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                <div class="top-actions">
+                    <a href="{{ route('admin.notes') }}" class="icon-btn" title="Recommendation Notes">
+                        <i class="bi bi-envelope"></i>
+                    </a>
+                    <a href="{{ route('admin.notifications') }}" class="icon-btn" title="Notifications">
+                        <i class="bi bi-bell"></i>
+                        @if($notifCount > 0)
+                            <span class="icon-badge">{{ $notifCount > 99 ? '99+' : $notifCount }}</span>
+                        @endif
+                    </a>
+                    <div class="admin-chip">
+                        <span class="admin-avatar">{{ $adminInitial }}</span>
+                        <span class="d-none d-sm-inline">{{ $adminUsername }}</span>
+                    </div>
                 </div>
-            @endif
+            </header>
 
-            @if (session('error'))
-                <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                    {{ session('error') }}
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                </div>
-            @endif
-
-            @if (session('warning'))
-                <div class="alert alert-warning alert-dismissible fade show" role="alert">
-                    {{ session('warning') }}
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                </div>
-            @endif
-
-            @yield('tabs')
-            @yield('content')
-        </main>
+            <main class="ngo-content">
+                @yield('content')
+            </main>
+        </div>
     </div>
-</div>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-@stack('scripts')
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    @stack('scripts')
+    @yield('scripts')
 </body>
 </html>

@@ -133,6 +133,9 @@ Route::middleware(['auth', 'role:parent'])->prefix('parent')->group(function () 
     Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('parent.notifications.read-all');
     Route::delete('/notifications/{notification}', [NotificationController::class, 'destroy'])->whereNumber('notification')->name('parent.notifications.destroy');
     Route::get('/report', [NgoController::class, 'parentReport'])->name('parent.report');
+    Route::get('/report/{screeningId}/referral', [NgoController::class, 'parentReferralLetter'])
+        ->whereNumber('screeningId')
+        ->name('parent.report.referral');
 });
 
 // Admin pages (was routine/admin/*.php)

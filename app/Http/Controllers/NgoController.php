@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
 use App\Models\ParentProfile;
 use App\Services\NgoRepository;
 use App\Services\ParentNotificationService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class NgoController extends Controller
 {
@@ -13,7 +16,9 @@ class NgoController extends Controller
     'Screening Records',
     'Risk Distribution Summary',
     'Activity Summary',
+
 ];
+
 
     public function __construct(private NgoRepository $repo)
     {
@@ -89,194 +94,160 @@ class NgoController extends Controller
     // ============================ Statistics Dashboard ============================
 
     public function dashboard(Request $request)
-    {
-        $defaultStart = date('Y-m-d', strtotime('-12 months'));
-        $defaultEnd   = date('Y-m-d');
+{
+    $period = $request->query('period', 'all');
+    $search = trim((string) $request->query('q', ''));
+    $now    = Carbon::now();
 
-        $start      = (string) $request->query('start', $defaultStart);
-        $end        = (string) $request->query('end', $defaultEnd);
-        $riskFilter = (string) $request->query('risk', '');
-        $status     = (string) $request->query('status', '');
+    $startDate = match ($period) {
+        'week'  => $now->copy()->subDays(6)->startOfDay(),
+        'month' => $now->copy()->startOfMonth(),
+        'year'  => $now->copy()->startOfYear(),
+        default => null,
+    };
 
-        if (!$this->repo->isValidDate($start) || !$this->repo->isValidDate($end) || $start > $end) {
-            session()->flash('warning', 'Invalid date range: the start date must not be later than the end date. Showing the last 12 months.');
-            $start = $defaultStart;
-            $end   = $defaultEnd;
-        }
+    // Row 1 KPI counts
+    $totalParents  = DB::table('parent')->count();
+    $totalChildren = DB::table('child')->count();
 
-        if (!in_array($riskFilter, ['', 'Low', 'Moderate', 'High'], true)) {
-            $riskFilter = '';
-        }
-
-        if (!in_array($status, ['', 'Completed', 'Pending Review'], true)) {
-            $status = '';
-        }
-
-        $totalParents     = $this->repo->countParents();
-        $totalChildren    = $this->repo->countChildren();
-        $totalUsers       = $totalParents + $totalChildren;
-        $totalScreenings  = $this->repo->countScreenings($start, $end);
-        $risk             = $this->repo->riskCounts($start, $end);
-        $monthRows        = $this->repo->monthlyStats($start, $end);
-        $highRiskChildren = $this->repo->highRiskChildren();
-        $notScreened      = $this->repo->notScreened($start, $end);
-        $questionStats    = $this->repo->questionStats($start, $end);
-        $activityRows     = $this->repo->activityStats();
-
-        $riskPercent = [];
-        foreach ($risk as $level => $count) {
-            $riskPercent[$level] = $totalScreenings > 0
-                ? round(($count / $totalScreenings) * 100, 1)
-                : 0;
-        }
-
-        $allNotes         = $this->repo->notes('', '');
-        $notesByScreening = [];
-        foreach ($allNotes as $n) {
-            $notesByScreening[(int) $n['NScreeningID']][] = $n;
-        }
-
-        $allRangeScreenings  = $this->repo->screeningRecords($start, $end, '');
-        $pendingReviewsCount = 0;
-        foreach ($allRangeScreenings as $s) {
-            $hasNote = !empty($notesByScreening[(int) $s['ScreeningID']]);
-            if ($s['SRriskLevel'] !== 'Low' && !$hasNote) {
-                $pendingReviewsCount++;
-            }
-        }
-
-        $rawSummary  = $this->repo->screeningRecords($start, $end, $riskFilter);
-        $summaryRows = [];
-        foreach ($rawSummary as $r) {
-            $sid       = (int) $r['ScreeningID'];
-            $hasNote   = !empty($notesByScreening[$sid]);
-            $rowStatus = ($r['SRriskLevel'] !== 'Low' && !$hasNote) ? 'Pending Review' : 'Completed';
-            if ($status !== '' && $rowStatus !== $status) {
-                continue;
-            }
-            $r['ReviewStatus'] = $rowStatus;
-            $summaryRows[]     = $r;
-        }
-
-        if ($request->query('export') === 'csv') {
-            $filename = 'screening_summary_' . date('Ymd_His') . '.csv';
-
-            return response()->streamDownload(function () use ($start, $end, $riskFilter, $status, $summaryRows) {
-                echo "\xEF\xBB\xBF";
-                $out = fopen('php://output', 'w');
-                fputcsv($out, ['Screening Summary Report']);
-                fputcsv($out, ['Date range', $start . ' to ' . $end]);
-                fputcsv($out, ['Risk filter', $riskFilter ?: 'All']);
-                fputcsv($out, ['Status filter', $status ?: 'All']);
-                fputcsv($out, []);
-                fputcsv($out, ['Screening ID', 'Date', 'Child Name', 'Parent', 'Score', 'Status', 'Risk Level']);
-
-                foreach ($summaryRows as $r) {
-                    fputcsv($out, [
-                        '#' . $r['ScreeningID'],
-                        $r['SscreeningDate'],
-                        $r['Cname'],
-                        $r['Pname'],
-                        $r['SRscore'] . ' / 20',
-                        $r['ReviewStatus'],
-                        $r['SRriskLevel'],
-                    ]);
-                }
-                fclose($out);
-            }, $filename, [
-                'Content-Type' => 'text/csv; charset=UTF-8',
-            ]);
-        }
-
-        $childCache = [];
-        $detailsMap = [];
-        foreach ($summaryRows as $r) {
-            $sid = (int) $r['ScreeningID'];
-            $cid = (int) $r['ChildID'];
-
-            if (!isset($childCache[$cid])) {
-                $childCache[$cid] = $this->repo->child($cid);
-            }
-            $childInfo = $childCache[$cid];
-            $answers   = $this->repo->answers($sid);
-            $rowNotes  = $notesByScreening[$sid] ?? [];
-
-            $detailsMap[$sid] = [
-                'screeningId' => $sid,
-                'date'        => $r['SscreeningDate'],
-                'score'       => (int) $r['SRscore'],
-                'riskLevel'   => $r['SRriskLevel'],
-                'status'      => $r['ReviewStatus'],
-                'childId'     => $cid,
-                'childName'   => $r['Cname'],
-                'childAge'    => $childInfo ? $this->repo->ageText($childInfo['Cdateofbirth'] ?? null) : '-',
-                'childDob'    => $childInfo ? (($childInfo['Cdateofbirth'] ?? '') ?: '-') : '-',
-                'childGender' => $childInfo ? (($childInfo['Cgender'] ?? '') ?: '-') : '-',
-                'childMykad'  => $childInfo ? $this->repo->maskMykad($childInfo['CMykad'] ?? '') : '-',
-                'parentName'  => $r['Pname'],
-                'parentEmail' => $r['Pemail'],
-                'answers'     => $answers,
-                'notes'       => array_map(fn ($n) => [
-                    'message' => $n['NoteMessage'],
-                    'sent'    => $n['SentDateTime'],
-                    'status'  => $n['DeliveryStatus'],
-                ], $rowNotes),
-            ];
-        }
-
-        $activityLogs = [];
-        foreach ($allRangeScreenings as $s) {
-            $activityLogs[] = [
-                'time'  => $s['SscreeningDate'] . ' 12:00:00',
-                'label' => date('d M Y', strtotime($s['SscreeningDate'])),
-                'text'  => $s['Cname'] . ' completed screening (' . $s['SRriskLevel'] . ' Risk)',
-                'color' => $s['SRriskLevel'] === 'High'
-                    ? '#dc3545'
-                    : ($s['SRriskLevel'] === 'Moderate' ? '#ffc107' : '#198754'),
-            ];
-        }
-        foreach ($allNotes as $n) {
-            $activityLogs[] = [
-                'time'  => $n['SentDateTime'],
-                'label' => date('d M Y', strtotime($n['SentDateTime'])),
-                'text'  => 'Note sent to ' . $n['Pname'] . ' for ' . $n['Cname'] . ' (' . $n['DeliveryStatus'] . ')',
-                'color' => '#0d6efd',
-            ];
-        }
-        usort($activityLogs, fn ($a, $b) => strcmp($b['time'], $a['time']));
-        $activityLogs = array_slice($activityLogs, 0, 7);
-
-        $exportCsvUrl = route('admin.dashboard', [
-            'start'  => $start,
-            'end'    => $end,
-            'risk'   => $riskFilter,
-            'status' => $status,
-            'export' => 'csv',
-        ]);
-
-        return view('ngo.dashboard', compact(
-            'start',
-            'end',
-            'riskFilter',
-            'status',
-            'totalParents',
-            'totalChildren',
-            'totalUsers',
-            'totalScreenings',
-            'risk',
-            'riskPercent',
-            'monthRows',
-            'highRiskChildren',
-            'notScreened',
-            'questionStats',
-            'activityRows',
-            'pendingReviewsCount',
-            'summaryRows',
-            'detailsMap',
-            'activityLogs',
-            'exportCsvUrl'
-        ));
+    $screeningBase = DB::table('screening');
+    if ($startDate) {
+        $screeningBase->where('screening.SscreeningDate', '>=', $startDate);
     }
+
+    $totalScreenings     = (clone $screeningBase)->count();
+    $completedScreenings = (clone $screeningBase)->where('screening.Sstatus', 'Completed')->count();
+
+    // Risk level breakdown (counted in PHP to avoid MySQL ONLY_FULL_GROUP_BY quirks)
+    $riskRows = (clone $screeningBase)
+        ->leftJoin('screening_result', 'screening_result.ScreeningID', '=', 'screening.ScreeningID')
+        ->pluck('screening_result.SRriskLevel');
+
+    $riskCounts = ['low' => 0, 'moderate' => 0, 'high' => 0, 'pending' => 0];
+    foreach ($riskRows as $level) {
+        $key = strtolower(trim((string) $level));
+        if (str_contains($key, 'high')) {
+            $riskCounts['high']++;
+        } elseif (str_contains($key, 'moderate')) {
+            $riskCounts['moderate']++;
+        } elseif (str_contains($key, 'low')) {
+            $riskCounts['low']++;
+        } else {
+            $riskCounts['pending']++;
+        }
+    }
+
+    $flaggedCases = $riskCounts['high'] + $riskCounts['moderate'];
+
+    $pendingReviews = (clone $screeningBase)
+        ->join('screening_result', 'screening_result.ScreeningID', '=', 'screening.ScreeningID')
+        ->where(function ($q) {
+            $q->whereRaw('LOWER(screening_result.SRriskLevel) LIKE ?', ['%high%'])
+              ->orWhereRaw('LOWER(screening_result.SRriskLevel) LIKE ?', ['%moderate%']);
+        })
+        ->whereNotExists(function ($q) {
+            $q->select(DB::raw(1))
+              ->from('recommendation_note')
+              ->whereColumn('recommendation_note.ScreeningID', 'screening.ScreeningID');
+        })
+        ->count();
+
+    // Bar chart: last 6 months screening counts
+    $sixMonthsStart = $now->copy()->startOfMonth()->subMonths(5);
+    $monthMap = [];
+    for ($i = 5; $i >= 0; $i--) {
+        $m = $now->copy()->startOfMonth()->subMonths($i);
+        $monthMap[$m->format('Y-m')] = ['label' => $m->format('M'), 'count' => 0];
+    }
+
+    $recentDates = DB::table('screening')
+        ->where('SscreeningDate', '>=', $sixMonthsStart)
+        ->pluck('SscreeningDate');
+
+    foreach ($recentDates as $dt) {
+        $key = Carbon::parse($dt)->format('Y-m');
+        if (isset($monthMap[$key])) {
+            $monthMap[$key]['count']++;
+        }
+    }
+
+    $monthLabels     = array_column($monthMap, 'label');
+    $monthData       = array_column($monthMap, 'count');
+    $sixMonthTotal   = array_sum($monthData);
+
+    // Row 3 Left: Recent Screenings (max 5)
+    $recentScreeningsQuery = DB::table('screening')
+        ->join('child', 'child.ChildID', '=', 'screening.ChildID')
+        ->join('parent', 'parent.Pemail', '=', 'child.Pemail')
+        ->leftJoin('screening_result', 'screening_result.ScreeningID', '=', 'screening.ScreeningID')
+        ->select(
+            'screening.ScreeningID',
+            'screening.SscreeningDate',
+            'screening.Sstatus',
+            'child.Cname',
+            'parent.Pname',
+            'screening_result.SRscore',
+            'screening_result.SRriskLevel'
+        );
+
+    if ($startDate) {
+        $recentScreeningsQuery->where('screening.SscreeningDate', '>=', $startDate);
+    }
+    if ($search !== '') {
+        $recentScreeningsQuery->where(function ($q) use ($search) {
+            $q->where('child.Cname', 'like', "%{$search}%")
+              ->orWhere('parent.Pname', 'like', "%{$search}%")
+              ->orWhere('parent.Pemail', 'like', "%{$search}%");
+        });
+    }
+
+    $recentScreenings = $recentScreeningsQuery
+        ->orderByDesc('screening.SscreeningDate')
+        ->limit(5)
+        ->get();
+
+    // Row 3 Right: Recent Parents (max 5)
+    $recentParentsQuery = DB::table('parent')
+        ->leftJoin('child', 'child.Pemail', '=', 'parent.Pemail')
+        ->select(
+            'parent.Pemail',
+            'parent.Pname',
+            'parent.Pemailverified',
+            DB::raw('COUNT(child.ChildID) AS children_count')
+        )
+        ->groupBy('parent.Pemail', 'parent.Pname', 'parent.Pemailverified');
+
+    if ($search !== '') {
+        $recentParentsQuery->where(function ($q) use ($search) {
+            $q->where('parent.Pname', 'like', "%{$search}%")
+              ->orWhere('parent.Pemail', 'like', "%{$search}%");
+        });
+    }
+
+    $recentParents = $recentParentsQuery
+        ->orderByDesc('parent.Pemailverified')
+        ->limit(5)
+        ->get();
+
+    return view('ngo.dashboard', [
+        'activePage'          => 'dashboard',
+        'pageTitle'           => 'Dashboard Overview',
+        'period'              => $period,
+        'search'              => $search,
+        'totalParents'        => $totalParents,
+        'totalChildren'       => $totalChildren,
+        'totalScreenings'     => $totalScreenings,
+        'completedScreenings' => $completedScreenings,
+        'flaggedCases'        => $flaggedCases,
+        'pendingReviews'      => $pendingReviews,
+        'riskCounts'          => $riskCounts,
+        'monthLabels'         => $monthLabels,
+        'monthData'           => $monthData,
+        'sixMonthTotal'       => $sixMonthTotal,
+        'recentScreenings'    => $recentScreenings,
+        'recentParents'       => $recentParents,
+    ]);
+}
 
     // ============================ Records & History ============================
 
@@ -732,172 +703,263 @@ public function reportExport(Request $request)
     // ============================ Parent-Side 5-Step Screening Report ============================
 
     public function parentReport(Request $request)
-    {
-        $parents     = $this->repo->parentsList();
-        $parentEmail = auth()->user()?->email ?? (string) $request->query('parent', $parents[0]['Pemail'] ?? '');
-        $parent      = $parentEmail !== '' ? $this->repo->parent($parentEmail) : null;
-        $children    = $parent ? $this->repo->childrenOfParent($parent['Pemail']) : [];
+{
+    $parent = $this->getLoggedInParent();
+    abort_unless($parent, 403, 'Please sign in as a parent to view reports.');
 
-        $childId = (int) $request->query('child_id', $children[0]['ChildID'] ?? 1);
-        $child   = $this->repo->child($childId);
+    $children = DB::table('child')
+        ->where('Pemail', $parent->Pemail)
+        ->orderBy('Cname')
+        ->get();
 
-        if ($child && (!$parent || $child['Pemail'] !== $parent['Pemail'])) {
-            $parent   = $this->repo->parent($child['Pemail']);
-            $children = $parent ? $this->repo->childrenOfParent($parent['Pemail']) : [];
+    $requestedChildId = (int) ($request->query('child_id') ?? $request->query('child') ?? 0);
+    $selectedChild = $children->firstWhere('ChildID', $requestedChildId) ?? $children->first();
+
+    $screenings = collect();
+    $selectedScreening = null;
+    $bundle = null;
+
+    if ($selectedChild) {
+        $screenings = DB::table('screening')
+            ->leftJoin('screening_result', 'screening_result.ScreeningID', '=', 'screening.ScreeningID')
+            ->where('screening.ChildID', $selectedChild->ChildID)
+            ->select(
+                'screening.ScreeningID',
+                'screening.ChildID',
+                'screening.SscreeningDate',
+                'screening.Sstatus',
+                'screening_result.SRscore',
+                'screening_result.SRriskLevel'
+            )
+            ->orderByDesc('screening.SscreeningDate')
+            ->orderByDesc('screening.ScreeningID')
+            ->get();
+
+        $requestedScreeningId = (int) ($request->query('screening_id') ?? $request->query('screening') ?? 0);
+        $selectedScreening = $screenings->firstWhere('ScreeningID', $requestedScreeningId) ?? $screenings->first();
+
+        if ($selectedScreening) {
+            // Merge child & parent profile details onto the selected screening object
+            $record = (object) array_merge(
+                (array) $selectedScreening,
+                [
+                    'Cname'        => $selectedChild->Cname,
+                    'Cdateofbirth' => $selectedChild->Cdateofbirth,
+                    'Cgender'      => $selectedChild->Cgender,
+                    'CMykad'       => $selectedChild->CMykad,
+                    'Crace'        => $selectedChild->Crace,
+                    'Cnotes'       => $selectedChild->Cnotes,
+                    'Pname'        => $parent->Pname,
+                    'Pemail'       => $parent->Pemail,
+                    'Paddress'     => $parent->Paddress,
+                    'Poccupation'  => $parent->Poccupation,
+                ]
+            );
+
+            $bundle = $this->buildScreeningReportBundle($record);
         }
-
-        $screenings  = $child ? $this->repo->screeningsOfChild((int) $child['ChildID']) : [];
-        $screeningId = (int) $request->query('screening_id', $screenings[0]['ScreeningID'] ?? 0);
-        $screening   = ($child && $screeningId > 0)
-            ? $this->repo->screeningOfChild($screeningId, (int) $child['ChildID'])
-            : null;
-
-        if (!$screening && $child) {
-            $screening   = $this->repo->latestScreening((int) $child['ChildID']);
-            $screeningId = $screening ? (int) $screening['ScreeningID'] : 0;
-        }
-
-        $initialStep = max(0, min(5, (int) $request->query('step', 0)));
-        $homeUrl     = (string) $request->query('home_url', route('parent.home'));
-
-        // Compute Domain Scores (7 + 7 + 6 = 20)
-        $answers    = $screening ? $this->repo->answers((int) $screening['ScreeningID']) : [];
-        $totalScore = $screening ? (int) $screening['SRscore'] : 0;
-        $riskLevel  = $screening ? $screening['SRriskLevel'] : 'Low';
-        $monthName  = $screening ? date('F', strtotime($screening['SscreeningDate'])) : date('F');
-
-        $domainMap = [
-            'social'        => [1, 3, 4, 6, 7, 8, 9],
-            'communication' => [10, 11, 14, 15, 16, 17, 18],
-            'repetitive'    => [2, 5, 12, 13, 19, 20],
-        ];
-        $reverseItems = [2, 5, 12];
-        $domainScores = ['social' => 0, 'communication' => 0, 'repetitive' => 0];
-
-        if ($answers) {
-            foreach ($answers as $a) {
-                $qNum        = (int) $a['num'];
-                $ans         = $a['answer'];
-                $isRiskPoint = in_array($qNum, $reverseItems, true) ? ($ans === 'No') : ($ans === 'Yes');
-                if (!$isRiskPoint) {
-                    continue;
-                }
-                foreach ($domainMap as $key => $qList) {
-                    if (in_array($qNum, $qList, true)) {
-                        $domainScores[$key]++;
-                        break;
-                    }
-                }
-            }
-        } elseif ($totalScore > 0) {
-            $domainScores['social']        = min(7, (int) ceil($totalScore * 0.45));
-            $domainScores['communication'] = min(7, (int) round($totalScore * 0.35));
-            $domainScores['repetitive']    = max(0, min(6, $totalScore - $domainScores['social'] - $domainScores['communication']));
-        }
-
-        $buildDomainMeta = function (int $score, int $max, string $domain): array {
-            $ratio = $max > 0 ? ($score / $max) : 0;
-            if ($ratio >= 0.42) {
-                $level    = 'Higher concern';
-                $barColor = '#f4b400';
-            } elseif ($ratio >= 0.25) {
-                $level    = 'Some concern';
-                $barColor = '#2eb85c';
-            } else {
-                $level    = 'Low concern';
-                $barColor = '#2eb85c';
-            }
-
-            $copy = [
-                'social' => [
-                    'title'   => 'Social Interaction',
-                    'max'     => 7,
-                    'summary' => $score > 0
-                        ? "showed {$score} sign(s) that they may find social interaction harder, such as responding to their name, making eye contact, or sharing attention with others."
-                        : 'showed strong engagement in responding to others, making eye contact, and sharing social attention.',
-                    'meaning' => $score > 0
-                        ? 'These are common early signs that are worth following up. They do not mean a diagnosis.'
-                        : 'Social interaction responses are within the expected range for now.',
-                    'tips'    => [
-                        'Play simple turn-taking games like rolling a ball or peek-a-boo.',
-                        "Get down to your child's eye level when you talk to them.",
-                    ],
-                ],
-                'communication' => [
-                    'title'   => 'Communication',
-                    'max'     => 7,
-                    'summary' => $score > 0
-                        ? "showed {$score} sign(s) that they may find it harder to communicate, for example pointing to show interest or using gestures and words to share what they want."
-                        : 'is using gestures, facial expressions, and early communication cues as expected.',
-                    'meaning' => $score > 0
-                        ? 'Some areas may need a closer look. Development may still be on track.'
-                        : 'Communication milestones look steady for now.',
-                    'tips'    => [
-                        'Name objects clearly as you point to them during daily routines.',
-                        'Give your child extra time to respond before speaking again.',
-                    ],
-                ],
-                'repetitive' => [
-                    'title'   => 'Repetitive Behaviour',
-                    'max'     => 6,
-                    'summary' => $score > 0
-                        ? "showed {$score} sign(s) of repetitive movements or strong reactions to changes in routine or sensory sounds."
-                        : 'showed very few signs of repetitive movements or sensory sensitivity.',
-                    'meaning' => $score > 0
-                        ? 'Noting when these behaviours happen helps a specialist understand your child better.'
-                        : 'This area is within the expected range for now.',
-                    'tips'    => [
-                        'Keep daily routines predictable with simple visual cues.',
-                        'Note any new repeated behaviours so you can mention them at the next screening.',
-                    ],
-                ],
-            ];
-
-            return $copy[$domain] + ['score' => $score, 'level' => $level, 'barColor' => $barColor];
-        };
-
-        $domains = [
-            $buildDomainMeta($domainScores['social'], 7, 'social'),
-            $buildDomainMeta($domainScores['communication'], 7, 'communication'),
-            $buildDomainMeta($domainScores['repetitive'], 6, 'repetitive'),
-        ];
-
-        $ngoNotes = [];
-        if ($screening && $parent) {
-            $ngoNotes = $this->repo->notesForParent((int) $screening['ScreeningID'], $parent['Pemail']);
-            if ($ngoNotes) {
-                $this->repo->markNotesRead((int) $screening['ScreeningID'], $parent['Pemail']);
-            }
-        }
-
-        $riskDotColor = $riskLevel === 'High'
-            ? '#dc3545'
-            : ($riskLevel === 'Moderate' ? '#f4b400' : '#2eb85c');
-
-        $riskShortDesc = match ($riskLevel) {
-            'High'     => 'Higher likelihood of developmental differences. Prompt follow-up with a specialist is strongly recommended.',
-            'Moderate' => 'Moderate risk for Autism Spectrum Disorder (ASD). Continue regular screening as recommended.',
-            default    => 'Low risk for Autism Spectrum Disorder (ASD). Continue routine developmental monitoring.',
-        };
-
-        $repo = $this->repo;
-
-        return view('ngo.parent_screening_report', compact(
-            'children',
-            'child',
-            'screenings',
-            'screening',
-            'screeningId',
-            'initialStep',
-            'homeUrl',
-            'totalScore',
-            'riskLevel',
-            'monthName',
-            'domains',
-            'ngoNotes',
-            'riskDotColor',
-            'riskShortDesc',
-            'repo'
-        ));
     }
+
+    return view('ngo.parent_screening_report', [
+        'parent'            => $parent,
+        'children'          => $children,
+        'selectedChild'     => $selectedChild,
+        'screenings'        => $screenings,
+        'selectedScreening' => $selectedScreening,
+        'bundle'            => $bundle,
+    ]);
 }
+
+public function parentReferralLetter(int $screeningId)
+{
+    $parent = $this->getLoggedInParent();
+    abort_unless($parent, 403, 'Please sign in as a parent first.');
+
+    // Ownership check ensures a parent can only open their own child's letter
+    $record = DB::table('screening')
+        ->join('child', 'child.ChildID', '=', 'screening.ChildID')
+        ->join('parent', 'parent.Pemail', '=', 'child.Pemail')
+        ->join('screening_result', 'screening_result.ScreeningID', '=', 'screening.ScreeningID')
+        ->where('screening.ScreeningID', $screeningId)
+        ->where('child.Pemail', $parent->Pemail)
+        ->select(
+            'screening.ScreeningID',
+            'screening.ChildID',
+            'screening.SscreeningDate',
+            'screening.Sstatus',
+            'screening_result.SRscore',
+            'screening_result.SRriskLevel',
+            'child.Cname',
+            'child.Cdateofbirth',
+            'child.Cgender',
+            'child.CMykad',
+            'child.Crace',
+            'child.Cnotes',
+            'parent.Pname',
+            'parent.Pemail',
+            'parent.Paddress',
+            'parent.Poccupation'
+        )
+        ->first();
+
+    abort_if(! $record, 404, 'Screening record not found for this parent account.');
+
+    $riskLower = strtolower(trim((string) $record->SRriskLevel));
+    abort_if(
+        ! (str_contains($riskLower, 'moderate') || str_contains($riskLower, 'high')),
+        403,
+        'Referral letter is only available for Moderate or High risk screenings.'
+    );
+
+    $bundle = $this->buildScreeningReportBundle($record);
+    $refNo = 'AESS-REF-' . date('Y') . '-' . str_pad((string) $screeningId, 4, '0', STR_PAD_LEFT);
+    $issuedBy = $bundle['notes']->first()->Ausername ?? null;
+
+    return view('ngo.parent_referral_letter', array_merge($bundle, [
+        'refNo'    => $refNo,
+        'issuedBy' => $issuedBy,
+    ]));
+}
+
+private function getLoggedInParent(): ?object
+{
+    $userId = Auth::id() ?? session('user_id') ?? session('UserID');
+    if ($userId) {
+        $parent = DB::table('parent')->where('UserID', $userId)->first();
+        if ($parent) {
+            return $parent;
+        }
+    }
+
+    foreach (['parent_email', 'pemail', 'Pemail', 'email'] as $key) {
+        $email = session($key);
+        if (is_string($email) && $email !== '') {
+            $parent = DB::table('parent')->where('Pemail', $email)->first();
+            if ($parent) {
+                return $parent;
+            }
+        }
+    }
+
+    return null;
+}
+
+private function buildScreeningReportBundle(object $record): array
+{
+    // Standard M-CHAT-R reverse-scored questions: Q2, Q5, Q12 flag "Yes"; others flag "No"
+    $reverseItems = [2, 5, 12];
+
+    // Grouping all 20 M-CHAT-R items into 3 clinical domains (8 + 7 + 5 = 20)
+    $domainDefs = [
+        'social' => [
+            'label'     => 'Social Interaction',
+            'icon'      => 'bi-people',
+            'questions' => [1, 8, 9, 11, 14, 16, 17, 19],
+        ],
+        'communication' => [
+            'label'     => 'Communication & Play',
+            'icon'      => 'bi-chat-dots',
+            'questions' => [2, 3, 6, 7, 10, 15, 18],
+        ],
+        'behaviour' => [
+            'label'     => 'Behaviour, Sensory & Motor',
+            'icon'      => 'bi-activity',
+            'questions' => [4, 5, 12, 13, 20],
+        ],
+    ];
+
+    $questionToDomain = [];
+    foreach ($domainDefs as $key => $def) {
+        foreach ($def['questions'] as $qNum) {
+            $questionToDomain[$qNum] = $key;
+        }
+    }
+
+    $answers = DB::table('screening_answer')
+        ->join('screening_question', 'screening_question.QuestionID', '=', 'screening_answer.QuestionID')
+        ->where('screening_answer.ScreeningID', $record->ScreeningID)
+        ->orderBy('screening_question.QuestionNumber')
+        ->select(
+            'screening_question.QuestionNumber',
+            'screening_question.SQquestionText',
+            'screening_answer.SAanswerValue',
+            'screening_answer.AnswerNote'
+        )
+        ->get()
+        ->map(function ($row) use ($reverseItems, $questionToDomain, $domainDefs) {
+            $qNum = (int) $row->QuestionNumber;
+            $val = strtolower(trim((string) $row->SAanswerValue));
+            $isReverse = in_array($qNum, $reverseItems, true);
+
+            $row->is_reverse = $isReverse;
+            $row->is_flagged = $isReverse
+                ? in_array($val, ['yes', 'ya'], true)
+                : in_array($val, ['no', 'tidak'], true);
+
+            $dKey = $questionToDomain[$qNum] ?? 'behaviour';
+            $row->domain_key = $dKey;
+            $row->domain_label = $domainDefs[$dKey]['label'];
+
+            return $row;
+        });
+
+    $domains = [];
+    foreach ($domainDefs as $key => $def) {
+        $items = $answers->where('domain_key', $key);
+        $total = $items->count();
+        $flagged = $items->where('is_flagged', true)->count();
+
+        $domains[$key] = [
+            'label'   => $def['label'],
+            'icon'    => $def['icon'],
+            'flagged' => $flagged,
+            'total'   => $total,
+            'percent' => $total > 0 ? (int) round(($flagged / $total) * 100) : 0,
+        ];
+    }
+
+    $flaggedItems = $answers->where('is_flagged', true)->values();
+
+    $notes = DB::table('recommendation_note')
+        ->where('ScreeningID', $record->ScreeningID)
+        ->where('Pemail', $record->Pemail)
+        ->orderByDesc('SentDateTime')
+        ->select('NoteID', 'Ausername', 'NoteMessage', 'SentDateTime', 'DeliveryStatus')
+        ->get();
+
+    // Routine progress & rewards snapshot for the child
+    $progressStatuses = DB::table('activity_progress')
+        ->where('ChildID', $record->ChildID)
+        ->pluck('ActivityStatus');
+
+    $routineSummary = [
+        'completed'   => $progressStatuses->filter(fn ($s) => strtolower(trim((string) $s)) === 'completed')->count(),
+        'in_progress' => $progressStatuses->filter(fn ($s) => strtolower(trim((string) $s)) === 'in progress')->count(),
+        'stars'       => (int) DB::table('reward')->where('ChildID', $record->ChildID)->sum('StarAwarded'),
+    ];
+
+    $age = $record->Cdateofbirth
+        ? Carbon::parse($record->Cdateofbirth)->diff(Carbon::now())->format('%y year(s) %m month(s)')
+        : 'Not provided';
+
+    $riskLower = strtolower(trim((string) ($record->SRriskLevel ?? '')));
+    $riskKey = str_contains($riskLower, 'high')
+        ? 'high'
+        : (str_contains($riskLower, 'moderate')
+            ? 'moderate'
+            : (str_contains($riskLower, 'low') ? 'low' : 'pending'));
+
+    $canRefer = in_array($riskKey, ['moderate', 'high'], true);
+
+    return [
+        'screening'      => $record,
+        'answers'        => $answers,
+        'flaggedItems'   => $flaggedItems,
+        'domains'        => $domains,
+        'notes'          => $notes,
+        'routineSummary' => $routineSummary,
+        'age'            => $age,
+        'riskKey'        => $riskKey,
+        'canRefer'       => $canRefer,
+    ];
+} }
