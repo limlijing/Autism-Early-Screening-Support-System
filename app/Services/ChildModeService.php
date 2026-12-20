@@ -5,11 +5,12 @@ namespace App\Services;
 use App\Models\Child;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Database version of the Child Mode functions of routine/includes/functions.php:
- * the current activity, the timer, stars, requests to the parent and the reward shop.
+ * Child Mode service backed by exact PDF Data Dictionary tables:
+ * Daily_Routine, Routine_Activity, Activity_Progress, Activity_Request, Reward.
  */
 class ChildModeService
 {
@@ -30,21 +31,20 @@ class ChildModeService
         ['name' => 'Lunch', 'time' => '12:00', 'duration' => 30, 'icon' => '🍱'],
     ];
 
-    private $parentMode;
+    private ParentModeService $parentMode;
 
     public function __construct(ParentModeService $parentMode)
     {
         $this->parentMode = $parentMode;
     }
 
-    // Only when the child has no routine yet today. If the parent later deletes the tasks,
-    // the routine row stays, so the 5 tasks do not come back.
-    public function addDefaultTasks(Child $child, int $parentId): void
+    // Only when the child has no routine yet today.
+    public function addDefaultTasks(Child $child, string $parentEmail): void
     {
         $today = today()->toDateString();
 
-        $hasRoutine = DB::table('daily_routine')
-            ->where('child_id', $child->child_id)
+        $hasRoutine = DB::table('Daily_Routine')
+            ->where('ChildID', $child->ChildID)
             ->where('RoutineDate', $today)
             ->exists();
 
@@ -54,7 +54,7 @@ class ChildModeService
 
         foreach (self::DEFAULT_TASKS as $task) {
             $task['instructions'] = '';
-            $this->parentMode->addActivity($child, $parentId, $task, $today);
+            $this->parentMode->addActivity($child, $parentEmail, $task, $today);
         }
     }
 
@@ -92,7 +92,7 @@ class ChildModeService
             if ($foundCurrent && self::isOpen($activity)) {
                 return $activity;
             }
-            if ($activity->ActivityID === $current->ActivityID) {
+            if ((int) $activity->ActivityID === (int) $current->ActivityID) {
                 $foundCurrent = true;
             }
         }
@@ -120,56 +120,45 @@ class ChildModeService
         return max(0, $total - $passed);
     }
 
-    // Changes the status and saves it in activity_progress.
-    // Completing an activity gives the child one star (only one time).
+    // Records status change in Activity_Progress.
+    // Completing an activity generates at most one Reward row (1 star).
     public function setStatus(Child $child, object $activity, string $status): void
     {
-        $changes = ['status' => $status, 'updated_at' => now()];
-
-        if ($status === 'In Progress') {
-            $changes['started_at'] = now();
-        }
-        if ($status === 'Completed') {
-            $changes['completed_at'] = now();
-        }
-
-        DB::table('routine_activity')->where('ActivityID', $activity->ActivityID)->update($changes);
-
-        DB::table('activity_progress')->insert([
-            'activity_id' => $activity->ActivityID,
-            'child_id' => $child->child_id,
+        $progressId = (int) DB::table('Activity_Progress')->insertGetId([
+            'ActivityID' => $activity->ActivityID,
+            'ChildID' => $child->ChildID,
             'ActivityStatus' => $status,
             'UpdateDateTime' => now(),
         ]);
 
         if ($status === 'Completed') {
-            $this->giveStar($child, $activity->ActivityID);
+            $this->giveStar($child, (int) $activity->ActivityID, $progressId);
         }
     }
 
-    private function giveStar(Child $child, int $activityId): void
+    private function giveStar(Child $child, int $activityId, int $progressId): void
     {
-        // each activity gives only one star
-        $alreadyGiven = DB::table('reward')
-            ->where('activity_id', $activityId)
-            ->where('reward_type', 'Star')
+        // Reward tasks given by the parent do not earn another star.
+        if (Cache::get('aess_reward_task_' . $activityId)) {
+            return;
+        }
+
+        // Each activity gives at most one star reward.
+        $alreadyGiven = DB::table('Reward')
+            ->join('Activity_Progress', 'Activity_Progress.ProgressID', '=', 'Reward.ProgressID')
+            ->where('Activity_Progress.ActivityID', $activityId)
             ->exists();
 
         if ($alreadyGiven) {
             return;
         }
 
-        DB::table('reward')->insert([
-            'child_id' => $child->child_id,
-            'activity_id' => $activityId,
-            'reward_type' => 'Star',
+        DB::table('Reward')->insert([
+            'ProgressID' => $progressId,
+            'ChildID' => $child->ChildID,
             'StarAwarded' => 1,
             'RewardDateTime' => now(),
-            'created_at' => now(),
-            'updated_at' => now(),
         ]);
-
-        Child::where('child_id', $child->child_id)->increment('stars');
     }
 
     // -------------------------------------------------- requests to the parent
@@ -177,31 +166,39 @@ class ChildModeService
     // $type is "Change Activity", "Give Up", "Help" or "Reward"
     public function sendRequest(Child $child, ?object $activity, string $type, string $value = ''): void
     {
-        $activityId = null;
-        if ($activity) {
-            $activityId = $activity->ActivityID;
-        }
+        $activityId = $activity ? (int) $activity->ActivityID : null;
+        $requestValue = $value !== '' ? $value : null;
 
-        $requestValue = null;
-        if ($value !== '') {
-            $requestValue = $value;
-        }
-
-        // only "Change Activity" needs a decision from the parent
-        $status = 'New';
-        if ($type === 'Change Activity') {
-            $status = 'Pending';
-        }
-
-        DB::table('activity_requests')->insert([
-            'child_id' => $child->child_id,
-            'activity_id' => $activityId,
+        DB::table('Activity_Request')->insert([
+            'ChildID' => $child->ChildID,
+            'ActivityID' => $activityId,
+            'ReviewedByPEmail' => null,
             'RequestType' => $type,
             'RequestDescription' => $requestValue,
-            'RequestStatus' => $status,
+            'RequestStatus' => 'Pending',
             'RequestDateTime' => now(),
-            'created_at' => now(),
+            'DecisionDateTime' => null,
         ]);
+
+        // Also notify Parent (in-app Notification + Email to Parent.Pemail)
+        $parentProfile = $child->parentProfile;
+        if ($parentProfile) {
+            $activityName = $activity?->ActivityName ?? 'an activity';
+            $notifMessage = match ($type) {
+                'Change Activity' => "{$child->Cname} requested to change activity ({$activityName}) to {$value}.",
+                'Give Up' => "{$child->Cname} feels tired and skipped {$activityName}.",
+                'Reward' => "{$child->Cname} redeemed a reward: {$value}. Please give it to your child.",
+                default => "{$child->Cname} needs urgent help with {$activityName}.",
+            };
+
+            app(ParentNotificationService::class)->notifyParent(
+                recipient: $parentProfile,
+                message: $notifMessage,
+                subject: "AESS Child Alert: {$child->Cname} ({$type})",
+                actionUrl: route('parent.routine.requests'),
+                actionLabel: 'View Child Requests',
+            );
+        }
     }
 
     // ---------------------------------------------------------------- rewards
@@ -217,37 +214,35 @@ class ChildModeService
         $name = $reward[0];
         $cost = $reward[2];
 
-        // take the stars only if the child has enough (one query, so a double tap cannot spend them twice)
-        $taken = Child::where('child_id', $child->child_id)
-            ->where('stars', '>=', $cost)
-            ->decrement('stars', $cost);
+        return DB::transaction(function () use ($child, $name, $cost) {
+            $balance = (int) DB::table('Reward')
+                ->where('ChildID', $child->ChildID)
+                ->sum('StarAwarded');
 
-        if ($taken === 0) {
-            return false;
-        }
+            if ($balance < $cost) {
+                return false;
+            }
 
-        DB::table('reward')->insert([
-            'child_id' => $child->child_id,
-            'reward_type' => $name,
-            'reward_key' => $key,
-            'StarAwarded' => $cost, // the stars that were spent
-            'RewardDateTime' => now(),
-            'redeemed_at' => now(),
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+            // Deduct stars via Reward transaction ledger
+            DB::table('Reward')->insert([
+                'ProgressID' => null,
+                'ChildID' => $child->ChildID,
+                'StarAwarded' => -$cost,
+                'RewardDateTime' => now(),
+            ]);
 
-        // The parent has to give the reward in real life, so it goes to the requests page.
-        $this->sendRequest($child, null, 'Reward', $name);
+            // Notify parent via Activity_Request so they can give the reward
+            $this->sendRequest($child, null, 'Reward', $name);
 
-        return true;
+            return true;
+        });
     }
 
     // The rewards this child redeemed (newest first)
     public function myRewards(Child $child): Collection
     {
-        return DB::table('activity_requests')
-            ->where('child_id', $child->child_id)
+        return DB::table('Activity_Request')
+            ->where('ChildID', $child->ChildID)
             ->where('RequestType', 'Reward')
             ->orderByDesc('RequestID')
             ->get();
