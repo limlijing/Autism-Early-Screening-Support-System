@@ -5,11 +5,6 @@ namespace App\Services;
 use DateTime;
 use Illuminate\Support\Facades\DB;
 
-/**
- * NGO Dashboard & Analytics repository querying exact PDF Data Dictionary tables:
- * User, Parent, NGO_Administrator, Child, Screening, Screening_Question,
- * Screening_Answer, Screening_Result, Recommendation_Note, Activity_Progress, Report.
- */
 class NgoRepository
 {
     // ============================ Internal DB Helpers ============================
@@ -30,7 +25,7 @@ class NgoRepository
         return $row ? (array) $row : null;
     }
 
-    private function riskCaseSql(string $col = 'sr.SRriskLevel'): string
+    private function riskCaseSql(string $col = 's.risk_level'): string
     {
         return "CASE
             WHEN LOWER({$col}) LIKE 'low%' THEN 'Low'
@@ -40,64 +35,52 @@ class NgoRepository
         END";
     }
 
-    private function resolveAdminUsername(int|string $admin): string
+    private function resolveAdminUserId(int|string $admin): int
     {
-        if (is_string($admin) && $admin !== '' && !ctype_digit($admin)) {
-            $exists = $this->value(
-                'SELECT Ausername FROM NGO_Administrator WHERE Ausername = :u LIMIT 1',
-                [':u' => $admin]
-            );
-            if ($exists) {
-                return (string) $exists;
-            }
+        if (is_int($admin) || ctype_digit((string) $admin)) {
+            return (int) $admin;
         }
-
-        $userId = is_int($admin) || ctype_digit((string) $admin)
-            ? (int) $admin
-            : (int) (auth()->id() ?: 0);
-
-        if ($userId > 0) {
-            $username = $this->value(
-                'SELECT Ausername FROM NGO_Administrator WHERE UserID = :uid LIMIT 1',
-                [':uid' => $userId]
-            );
-            if ($username) {
-                return (string) $username;
-            }
+        if (auth()->id()) {
+            return (int) auth()->id();
         }
-
-        $fallback = $this->value('SELECT Ausername FROM NGO_Administrator LIMIT 1');
-        return (string) ($fallback ?: 'admin1');
+        $id = $this->value(
+            'SELECT u.user_id
+               FROM users u
+               LEFT JOIN administrators a ON a.user_id = u.user_id
+              WHERE u.email = :val1 OR a.username = :val2
+              LIMIT 1',
+            [':val1' => (string) $admin, ':val2' => (string) $admin]
+        );
+        return (int) ($id ?: 0);
     }
 
     // ============================ Statistics (Dashboard) ============================
 
     public function countParents(): int
     {
-        return (int) $this->value('SELECT COUNT(*) FROM Parent');
+        return (int) $this->value('SELECT COUNT(*) FROM parents');
     }
 
     public function countChildren(): int
     {
-        return (int) $this->value('SELECT COUNT(*) FROM Child');
+        return (int) $this->value('SELECT COUNT(*) FROM children');
     }
 
     public function countScreenings(string $start, string $end): int
     {
         return (int) $this->value(
-            'SELECT COUNT(*) FROM Screening WHERE DATE(SscreeningDate) BETWEEN :start AND :end',
+            'SELECT COUNT(*) FROM screening_records WHERE DATE(date_completed) BETWEEN :start AND :end',
             [':start' => $start, ':end' => $end]
         );
     }
 
     public function riskCounts(string $start, string $end): array
     {
-        $riskExpr = $this->riskCaseSql('sr.SRriskLevel');
+        $riskExpr = $this->riskCaseSql('risk_level');
         $rows = $this->rows(
             "SELECT {$riskExpr} AS risk, COUNT(*) AS total
-               FROM Screening s
-               JOIN Screening_Result sr ON sr.ScreeningID = s.ScreeningID
-              WHERE DATE(s.SscreeningDate) BETWEEN :start AND :end
+               FROM screening_records
+              WHERE DATE(date_completed) BETWEEN :start AND :end
               GROUP BY risk",
             [':start' => $start, ':end' => $end]
         );
@@ -113,19 +96,19 @@ class NgoRepository
 
     public function monthlyStats(string $start, string $end): array
     {
-        if (DB::connection()->getDriverName() === 'sqlite') {
-            $monthSql = "strftime('%Y-%m', s.SscreeningDate)";
+        // MySQL and SQLite (used by the tests) write the month differently
+        if (DB::connection()->getDriverName() == 'sqlite') {
+            $monthSql = "strftime('%Y-%m', date_completed)";
         } else {
-            $monthSql = "DATE_FORMAT(s.SscreeningDate, '%Y-%m')";
+            $monthSql = "DATE_FORMAT(date_completed, '%Y-%m')";
         }
 
         $rows = $this->rows(
-            "SELECT {$monthSql} AS ym,
-                    COUNT(*)                    AS total,
-                    ROUND(AVG(sr.SRscore), 1)   AS avg_score
-               FROM Screening s
-               JOIN Screening_Result sr ON sr.ScreeningID = s.ScreeningID
-              WHERE DATE(s.SscreeningDate) BETWEEN :start AND :end
+            "SELECT $monthSql AS ym,
+                    COUNT(*)                   AS total,
+                    ROUND(AVG(total_score), 1) AS avg_score
+               FROM screening_records
+              WHERE DATE(date_completed) BETWEEN :start AND :end
               GROUP BY ym
               ORDER BY ym",
             [':start' => $start, ':end' => $end]
@@ -141,42 +124,42 @@ class NgoRepository
     public function highRiskChildren(): array
     {
         return $this->rows(
-            "SELECT c.ChildID               AS ChildID,
-                    c.Cname                 AS Cname,
-                    p.Pname                 AS Pname,
-                    DATE(s.SscreeningDate)  AS SscreeningDate,
-                    sr.SRscore              AS SRscore,
-                    s.ScreeningID           AS ScreeningID
-               FROM Child c
-               JOIN Parent p            ON p.Pemail = c.Pemail
-               JOIN Screening s         ON s.ChildID = c.ChildID
-               JOIN Screening_Result sr ON sr.ScreeningID = s.ScreeningID
-              WHERE s.ScreeningID = (
-                        SELECT s2.ScreeningID
-                          FROM Screening s2
-                         WHERE s2.ChildID = c.ChildID
-                         ORDER BY s2.SscreeningDate DESC, s2.ScreeningID DESC
+            "SELECT c.child_id             AS ChildID,
+                    c.child_name           AS Cname,
+                    u.name                 AS Pname,
+                    DATE(s.date_completed) AS SscreeningDate,
+                    s.total_score          AS SRscore,
+                    s.screening_id         AS ScreeningID
+               FROM children c
+               JOIN users u             ON u.user_id = c.parent_id
+               JOIN screening_records s ON s.child_id = c.child_id
+              WHERE s.screening_id = (
+                        SELECT s2.screening_id
+                          FROM screening_records s2
+                         WHERE s2.child_id = c.child_id
+                           AND s2.date_completed IS NOT NULL
+                         ORDER BY s2.date_completed DESC, s2.screening_id DESC
                          LIMIT 1
                     )
-                AND LOWER(sr.SRriskLevel) LIKE 'high%'
-              ORDER BY s.SscreeningDate DESC, s.ScreeningID DESC"
+                AND LOWER(s.risk_level) LIKE 'high%'
+              ORDER BY s.date_completed DESC, s.screening_id DESC"
         );
     }
 
     public function notScreened(string $start, string $end): array
     {
         return $this->rows(
-            'SELECT c.ChildID AS ChildID,
-                    c.Cname   AS Cname,
-                    p.Pname   AS Pname
-               FROM Child c
-               JOIN Parent p ON p.Pemail = c.Pemail
-              WHERE c.ChildID NOT IN (
-                        SELECT ChildID
-                          FROM Screening
-                         WHERE DATE(SscreeningDate) BETWEEN :start AND :end
+            'SELECT c.child_id   AS ChildID,
+                    c.child_name AS Cname,
+                    u.name       AS Pname
+               FROM children c
+               JOIN users u ON u.user_id = c.parent_id
+              WHERE c.child_id NOT IN (
+                        SELECT child_id
+                          FROM screening_records
+                         WHERE DATE(date_completed) BETWEEN :start AND :end
                     )
-              ORDER BY c.Cname',
+              ORDER BY c.child_name',
             [':start' => $start, ':end' => $end]
         );
     }
@@ -184,19 +167,19 @@ class NgoRepository
     public function questionStats(string $start, string $end): array
     {
         return $this->rows(
-            "SELECT q.QuestionNumber AS num,
-                    q.SQquestionText AS text,
-                    SUM(CASE WHEN LOWER(CAST(a.SAanswerValue AS CHAR)) IN ('yes', '1', 'true') THEN 1 ELSE 0 END) AS yes_count,
-                    SUM(CASE WHEN LOWER(CAST(a.SAanswerValue AS CHAR)) IN ('no', '0', 'false') THEN 1 ELSE 0 END) AS no_count
-               FROM Screening_Question q
+            "SELECT q.question_number AS num,
+                    q.question_text   AS text,
+                    SUM(CASE WHEN LOWER(CAST(a.answer_value AS CHAR)) IN ('yes', '1', 'true') THEN 1 ELSE 0 END) AS yes_count,
+                    SUM(CASE WHEN LOWER(CAST(a.answer_value AS CHAR)) IN ('no', '0', 'false') THEN 1 ELSE 0 END) AS no_count
+               FROM screening_questions q
                LEFT JOIN (
                         SELECT a2.*
-                          FROM Screening_Answer a2
-                          JOIN Screening s ON s.ScreeningID = a2.ScreeningID
-                         WHERE DATE(s.SscreeningDate) BETWEEN :start AND :end
-                    ) a ON a.QuestionID = q.QuestionID
-              GROUP BY q.QuestionID, q.QuestionNumber, q.SQquestionText
-              ORDER BY q.QuestionNumber",
+                          FROM question_responses a2
+                          JOIN screening_records s ON s.screening_id = a2.screening_id
+                         WHERE DATE(s.date_completed) BETWEEN :start AND :end
+                    ) a ON a.question_id = q.question_id
+              GROUP BY q.question_id, q.question_number, q.question_text
+              ORDER BY q.question_number",
             [':start' => $start, ':end' => $end]
         );
     }
@@ -204,64 +187,46 @@ class NgoRepository
     public function activityStats(): array
     {
         return $this->rows(
-            'SELECT ActivityStatus AS status, COUNT(*) AS total
-               FROM Activity_Progress
-              GROUP BY ActivityStatus
-              ORDER BY ActivityStatus'
+            'SELECT ActivityStatus AS status,COUNT(*) AS total
+            FROM activity_progress
+            GROUP BY ActivityStatus
+            ORDER BY ActivityStatus'
         );
     }
 
     public function activityStatsInRange(string $start, string $end): array
-    {
-        return $this->rows(
-            'SELECT ActivityStatus AS status, COUNT(*) AS total
-               FROM Activity_Progress
-              WHERE DATE(UpdateDateTime) BETWEEN :start AND :end
-              GROUP BY ActivityStatus
-              ORDER BY ActivityStatus',
-            [':start' => $start, ':end' => $end]
-        );
-    }
+{
+    return $this->rows(
+        'SELECT ActivityStatus AS status, COUNT(*) AS total
+           FROM activity_progress
+          WHERE DATE(updated_at) BETWEEN :start AND :end
+          GROUP BY ActivityStatus
+          ORDER BY ActivityStatus',
+        [':start' => $start, ':end' => $end]
+    );
+}
 
     // ============================ Accounts ============================
 
     public function accounts(string $role, string $q): array
     {
-        $isSqlite = DB::connection()->getDriverName() === 'sqlite';
-
-        if ($isSqlite) {
-            $sql = "SELECT * FROM (
-                        SELECT 'Parent' AS acc_role,
-                               p.Pemail AS acc_ref,
-                               p.Pname  AS acc_name,
-                               NULL     AS acc_child_id,
-                               p.Pemail AS acc_parent_email
-                          FROM Parent p
-                        UNION ALL
-                        SELECT 'Child',
-                               CAST(c.ChildID AS TEXT),
-                               c.Cname,
-                               c.ChildID,
-                               c.Pemail
-                          FROM Child c
-                    ) AS accounts";
-        } else {
-            $sql = "SELECT * FROM (
-                        SELECT 'Parent' AS acc_role,
-                               CONVERT(p.Pemail USING utf8mb4) COLLATE utf8mb4_general_ci AS acc_ref,
-                               CONVERT(p.Pname  USING utf8mb4) COLLATE utf8mb4_general_ci AS acc_name,
-                               NULL AS acc_child_id,
-                               CONVERT(p.Pemail USING utf8mb4) COLLATE utf8mb4_general_ci AS acc_parent_email
-                          FROM Parent p
-                        UNION ALL
-                        SELECT 'Child',
-                               CONVERT(CAST(c.ChildID AS CHAR) USING utf8mb4) COLLATE utf8mb4_general_ci,
-                               CONVERT(c.Cname USING utf8mb4) COLLATE utf8mb4_general_ci,
-                               c.ChildID,
-                               CONVERT(c.Pemail USING utf8mb4) COLLATE utf8mb4_general_ci
-                          FROM Child c
-                    ) AS accounts";
-        }
+        $sql = "SELECT * FROM (
+                    SELECT 'Parent' AS acc_role,
+                           CONVERT(u.email USING utf8mb4) COLLATE utf8mb4_general_ci AS acc_ref,
+                           CONVERT(u.name  USING utf8mb4) COLLATE utf8mb4_general_ci AS acc_name,
+                           NULL AS acc_child_id,
+                           CONVERT(u.email USING utf8mb4) COLLATE utf8mb4_general_ci AS acc_parent_email
+                      FROM parents p
+                      JOIN users u ON u.user_id = p.user_id
+                    UNION ALL
+                    SELECT 'Child',
+                           CONVERT(CAST(c.child_id AS CHAR) USING utf8mb4) COLLATE utf8mb4_general_ci,
+                           CONVERT(c.child_name USING utf8mb4) COLLATE utf8mb4_general_ci,
+                           c.child_id,
+                           CONVERT(u.email USING utf8mb4) COLLATE utf8mb4_general_ci
+                      FROM children c
+                      JOIN users u ON u.user_id = c.parent_id
+                ) AS accounts";
 
         $conditions = [];
         $params     = [];
@@ -277,9 +242,10 @@ class NgoRepository
             if (ctype_digit($q)) {
                 $text .= " OR acc_child_id = :cid1
                            OR (acc_role = 'Parent' AND acc_parent_email IN (
-                                   SELECT c2.Pemail
-                                     FROM Child c2
-                                    WHERE c2.ChildID = :cid2
+                                   SELECT u2.email
+                                     FROM children c2
+                                     JOIN users u2 ON u2.user_id = c2.parent_id
+                                    WHERE c2.child_id = :cid2
                               ))";
                 $params[':cid1'] = (int) $q;
                 $params[':cid2'] = (int) $q;
@@ -298,38 +264,38 @@ class NgoRepository
     public function parent(string $email): ?array
     {
         return $this->row(
-            'SELECT p.UserID         AS user_id,
-                    p.Pname          AS Pname,
-                    p.Pemail         AS Pemail,
-                    p.Pemailverified AS Pemailverified,
-                    p.Paddress       AS address,
-                    p.Poccupation    AS occupation,
-                    p.PMyKad         AS PMyKad
-               FROM Parent p
-              WHERE p.Pemail = :id',
+            'SELECT u.user_id,
+                    u.name              AS Pname,
+                    u.email             AS Pemail,
+                    u.phone_number      AS Pphone,
+                    u.email_verified_at AS Pemailverified,
+                    p.address,
+                    p.occupation
+               FROM parents p
+               JOIN users u ON u.user_id = p.user_id
+              WHERE u.email = :id',
             [':id' => $email]
         );
     }
 
     public function childrenOfParent(string $email): array
     {
-        $riskExpr = $this->riskCaseSql('sr.SRriskLevel');
+        $riskExpr = $this->riskCaseSql('s.risk_level');
         return $this->rows(
-            "SELECT c.ChildID      AS ChildID,
-                    c.Cname        AS Cname,
-                    c.Cdateofbirth AS Cdateofbirth,
-                    c.Cgender      AS Cgender,
-                    c.Crace        AS Crace,
-                    (SELECT COUNT(*) FROM Screening s WHERE s.ChildID = c.ChildID) AS screenings,
+            "SELECT c.child_id      AS ChildID,
+                    c.child_name    AS Cname,
+                    c.date_of_birth AS Cdateofbirth,
+                    c.gender        AS Cgender,
+                    (SELECT COUNT(*) FROM screening_records s WHERE s.child_id = c.child_id) AS screenings,
                     (SELECT {$riskExpr}
-                       FROM Screening s
-                       JOIN Screening_Result sr ON sr.ScreeningID = s.ScreeningID
-                      WHERE s.ChildID = c.ChildID
-                      ORDER BY s.SscreeningDate DESC, s.ScreeningID DESC
+                       FROM screening_records s
+                      WHERE s.child_id = c.child_id
+                      ORDER BY s.date_completed DESC, s.screening_id DESC
                       LIMIT 1) AS latest_risk
-               FROM Child c
-              WHERE c.Pemail = :id
-              ORDER BY c.Cname",
+               FROM children c
+               JOIN users u ON u.user_id = c.parent_id
+              WHERE u.email = :id
+              ORDER BY c.child_name",
             [':id' => $email]
         );
     }
@@ -337,35 +303,32 @@ class NgoRepository
     public function child(int $id): ?array
     {
         return $this->row(
-            'SELECT c.ChildID      AS ChildID,
-                    c.Cname        AS Cname,
-                    c.Cdateofbirth AS Cdateofbirth,
-                    c.Cgender      AS Cgender,
-                    c.CMykad       AS CMykad,
-                    c.Crace        AS Crace,
-                    c.Cnotes       AS Cnotes,
-                    p.Pname        AS Pname,
-                    p.Pemail       AS Pemail,
-                    (SELECT COUNT(*) FROM Screening s WHERE s.ChildID = c.ChildID) AS screenings
-               FROM Child c
-               JOIN Parent p ON p.Pemail = c.Pemail
-              WHERE c.ChildID = :id',
+            'SELECT c.child_id      AS ChildID,
+                    c.child_name    AS Cname,
+                    c.date_of_birth AS Cdateofbirth,
+                    c.gender        AS Cgender,
+                    c.mykad_number  AS CMykad,
+                    u.name          AS Pname,
+                    u.email         AS Pemail,
+                    (SELECT COUNT(*) FROM screening_records s WHERE s.child_id = c.child_id) AS screenings
+               FROM children c
+               JOIN users u ON u.user_id = c.parent_id
+              WHERE c.child_id = :id',
             [':id' => $id]
         );
     }
 
     public function latestScreening(int $childId): ?array
     {
-        $riskExpr = $this->riskCaseSql('sr.SRriskLevel');
+        $riskExpr = $this->riskCaseSql('s.risk_level');
         return $this->row(
-            "SELECT s.ScreeningID          AS ScreeningID,
-                    DATE(s.SscreeningDate) AS SscreeningDate,
-                    sr.SRscore             AS SRscore,
+            "SELECT s.screening_id         AS ScreeningID,
+                    DATE(s.date_completed) AS SscreeningDate,
+                    s.total_score          AS SRscore,
                     {$riskExpr}            AS SRriskLevel
-               FROM Screening s
-               JOIN Screening_Result sr ON sr.ScreeningID = s.ScreeningID
-              WHERE s.ChildID = :id
-              ORDER BY s.SscreeningDate DESC, s.ScreeningID DESC
+               FROM screening_records s
+              WHERE s.child_id = :id
+              ORDER BY s.date_completed DESC, s.screening_id DESC
               LIMIT 1",
             [':id' => $childId]
         );
@@ -375,31 +338,30 @@ class NgoRepository
 
     public function screeningRecords(string $start, string $end, string $risk): array
     {
-        $riskExpr = $this->riskCaseSql('sr.SRriskLevel');
-        $sql = "SELECT s.ScreeningID          AS ScreeningID,
-                       DATE(s.SscreeningDate) AS SscreeningDate,
-                       c.ChildID              AS ChildID,
-                       c.Cname                AS Cname,
-                       p.Pname                AS Pname,
-                       p.Pemail               AS Pemail,
-                       sr.SRscore             AS SRscore,
+        $riskExpr = $this->riskCaseSql('s.risk_level');
+        $sql = "SELECT s.screening_id         AS ScreeningID,
+                       DATE(s.date_completed) AS SscreeningDate,
+                       c.child_id             AS ChildID,
+                       c.child_name           AS Cname,
+                       u.name                 AS Pname,
+                       u.email                AS Pemail,
+                       s.total_score          AS SRscore,
                        {$riskExpr}            AS SRriskLevel
-                  FROM Screening s
-                  JOIN Screening_Result sr ON sr.ScreeningID = s.ScreeningID
-                  JOIN Child c             ON c.ChildID = s.ChildID
-                  JOIN Parent p            ON p.Pemail = c.Pemail
-                 WHERE DATE(s.SscreeningDate) BETWEEN :start AND :end";
+                  FROM screening_records s
+                  JOIN children c ON c.child_id = s.child_id
+                  JOIN users u    ON u.user_id = c.parent_id
+                 WHERE DATE(s.date_completed) BETWEEN :start AND :end";
         $params = [':start' => $start, ':end' => $end];
 
         if ($risk === 'Low') {
-            $sql .= " AND LOWER(sr.SRriskLevel) LIKE 'low%'";
+            $sql .= " AND LOWER(s.risk_level) LIKE 'low%'";
         } elseif ($risk === 'Moderate') {
-            $sql .= " AND (LOWER(sr.SRriskLevel) LIKE 'mod%' OR LOWER(sr.SRriskLevel) LIKE 'med%')";
+            $sql .= " AND (LOWER(s.risk_level) LIKE 'mod%' OR LOWER(s.risk_level) LIKE 'med%')";
         } elseif ($risk === 'High') {
-            $sql .= " AND LOWER(sr.SRriskLevel) LIKE 'high%'";
+            $sql .= " AND LOWER(s.risk_level) LIKE 'high%'";
         }
 
-        $sql .= ' ORDER BY s.SscreeningDate DESC, s.ScreeningID DESC';
+        $sql .= ' ORDER BY s.date_completed DESC, s.screening_id DESC';
 
         return $this->rows($sql, $params);
     }
@@ -407,42 +369,40 @@ class NgoRepository
     public function childrenForSelect(): array
     {
         return $this->rows(
-            'SELECT c.ChildID AS ChildID,
-                    c.Cname   AS Cname,
-                    p.Pname   AS Pname
-               FROM Child c
-               JOIN Parent p ON p.Pemail = c.Pemail
-              ORDER BY c.Cname'
+            'SELECT c.child_id   AS ChildID,
+                    c.child_name AS Cname,
+                    u.name       AS Pname
+               FROM children c
+               JOIN users u ON u.user_id = c.parent_id
+              ORDER BY c.child_name'
         );
     }
 
     public function screeningsOfChild(int $childId): array
     {
-        $riskExpr = $this->riskCaseSql('sr.SRriskLevel');
+        $riskExpr = $this->riskCaseSql('s.risk_level');
         return $this->rows(
-            "SELECT s.ScreeningID          AS ScreeningID,
-                    DATE(s.SscreeningDate) AS SscreeningDate,
-                    sr.SRscore             AS SRscore,
+            "SELECT s.screening_id         AS ScreeningID,
+                    DATE(s.date_completed) AS SscreeningDate,
+                    s.total_score          AS SRscore,
                     {$riskExpr}            AS SRriskLevel
-               FROM Screening s
-               JOIN Screening_Result sr ON sr.ScreeningID = s.ScreeningID
-              WHERE s.ChildID = :id
-              ORDER BY s.SscreeningDate DESC, s.ScreeningID DESC",
+               FROM screening_records s
+              WHERE s.child_id = :id
+              ORDER BY s.date_completed DESC, s.screening_id DESC",
             [':id' => $childId]
         );
     }
 
     public function screeningOfChild(int $screeningId, int $childId): ?array
     {
-        $riskExpr = $this->riskCaseSql('sr.SRriskLevel');
+        $riskExpr = $this->riskCaseSql('s.risk_level');
         return $this->row(
-            "SELECT s.ScreeningID          AS ScreeningID,
-                    DATE(s.SscreeningDate) AS SscreeningDate,
-                    sr.SRscore             AS SRscore,
+            "SELECT s.screening_id         AS ScreeningID,
+                    DATE(s.date_completed) AS SscreeningDate,
+                    s.total_score          AS SRscore,
                     {$riskExpr}            AS SRriskLevel
-               FROM Screening s
-               JOIN Screening_Result sr ON sr.ScreeningID = s.ScreeningID
-              WHERE s.ScreeningID = :sid AND s.ChildID = :cid",
+               FROM screening_records s
+              WHERE s.screening_id = :sid AND s.child_id = :cid",
             [':sid' => $screeningId, ':cid' => $childId]
         );
     }
@@ -450,18 +410,17 @@ class NgoRepository
     public function answers(int $screeningId): array
     {
         return $this->rows(
-            "SELECT q.QuestionNumber AS num,
-                    q.SQquestionText AS text,
+            "SELECT q.question_number AS num,
+                    q.question_text   AS text,
                     CASE
-                        WHEN LOWER(CAST(a.SAanswerValue AS CHAR)) IN ('yes', '1', 'true') THEN 'Yes'
-                        WHEN LOWER(CAST(a.SAanswerValue AS CHAR)) IN ('no', '0', 'false') THEN 'No'
-                        ELSE CAST(a.SAanswerValue AS CHAR)
-                    END AS answer,
-                    a.AnswerNote AS note
-               FROM Screening_Answer a
-               JOIN Screening_Question q ON q.QuestionID = a.QuestionID
-              WHERE a.ScreeningID = :sid
-              ORDER BY q.QuestionNumber",
+                        WHEN LOWER(CAST(a.answer_value AS CHAR)) IN ('yes', '1', 'true') THEN 'Yes'
+                        WHEN LOWER(CAST(a.answer_value AS CHAR)) IN ('no', '0', 'false') THEN 'No'
+                        ELSE CAST(a.answer_value AS CHAR)
+                    END AS answer
+               FROM question_responses a
+               JOIN screening_questions q ON q.question_id = a.question_id
+              WHERE a.screening_id = :sid
+              ORDER BY q.question_number",
             [':sid' => $screeningId]
         );
     }
@@ -470,18 +429,17 @@ class NgoRepository
 
     public function screeningOptions(int $limit): array
     {
-        $riskExpr = $this->riskCaseSql('sr.SRriskLevel');
+        $riskExpr = $this->riskCaseSql('s.risk_level');
         return $this->rows(
-            "SELECT s.ScreeningID          AS ScreeningID,
-                    DATE(s.SscreeningDate) AS SscreeningDate,
-                    c.Cname                AS Cname,
-                    p.Pname                AS Pname,
+            "SELECT s.screening_id         AS ScreeningID,
+                    DATE(s.date_completed) AS SscreeningDate,
+                    c.child_name           AS Cname,
+                    u.name                 AS Pname,
                     {$riskExpr}            AS SRriskLevel
-               FROM Screening s
-               JOIN Screening_Result sr ON sr.ScreeningID = s.ScreeningID
-               JOIN Child c             ON c.ChildID = s.ChildID
-               JOIN Parent p            ON p.Pemail = c.Pemail
-              ORDER BY s.SscreeningDate DESC, s.ScreeningID DESC
+               FROM screening_records s
+               JOIN children c ON c.child_id = s.child_id
+               JOIN users u    ON u.user_id = c.parent_id
+              ORDER BY s.date_completed DESC, s.screening_id DESC
               LIMIT " . (int) $limit
         );
     }
@@ -489,14 +447,14 @@ class NgoRepository
     public function screeningOwner(int $screeningId): ?array
     {
         return $this->row(
-            'SELECT s.ScreeningID AS ScreeningID,
-                    c.Cname       AS Cname,
-                    p.Pemail      AS CPemail,
-                    p.UserID      AS parent_user_id
-               FROM Screening s
-               JOIN Child c  ON c.ChildID = s.ChildID
-               JOIN Parent p ON p.Pemail = c.Pemail
-              WHERE s.ScreeningID = :id',
+            'SELECT s.screening_id AS ScreeningID,
+                    c.child_name   AS Cname,
+                    u.email        AS CPemail,
+                    u.user_id      AS parent_user_id
+               FROM screening_records s
+               JOIN children c ON c.child_id = s.child_id
+               JOIN users u    ON u.user_id = c.parent_id
+              WHERE s.screening_id = :id',
             [':id' => $screeningId]
         );
     }
@@ -504,100 +462,91 @@ class NgoRepository
     public function parentsList(): array
     {
         return $this->rows(
-            'SELECT p.Pemail AS Pemail,
-                    p.Pname  AS Pname
-               FROM Parent p
-              ORDER BY p.Pname'
+            'SELECT u.email AS Pemail,
+                    u.name  AS Pname
+               FROM parents p
+               JOIN users u ON u.user_id = p.user_id
+              ORDER BY u.name'
         );
     }
 
     public function notes(string $status, string $parentEmail): array
     {
-        $riskExpr = $this->riskCaseSql('sr.SRriskLevel');
-        $sql = "SELECT n.NoteID               AS NoteID,
-                       n.NoteMessage          AS NoteMessage,
-                       n.SentDateTime         AS SentDateTime,
-                       n.DeliveryStatus       AS DeliveryStatus,
-                       n.ScreeningID          AS NScreeningID,
-                       p.Pname                AS Pname,
-                       p.Pemail               AS NPemail,
-                       c.Cname                AS Cname,
-                       DATE(s.SscreeningDate) AS SscreeningDate,
-                       {$riskExpr}            AS SRriskLevel
-                  FROM Recommendation_Note n
-                  JOIN Parent p             ON p.Pemail = n.Pemail
-                  JOIN Screening s          ON s.ScreeningID = n.ScreeningID
-                  JOIN Screening_Result sr  ON sr.ScreeningID = s.ScreeningID
-                  JOIN Child c              ON c.ChildID = s.ChildID";
+        $riskExpr = $this->riskCaseSql('s.risk_level');
+        $sql = "SELECT n.note_id                        AS NoteID,
+                       n.note_message                   AS NoteMessage,
+                       COALESCE(n.sent_at, n.created_at) AS SentDateTime,
+                       n.delivery_status                AS DeliveryStatus,
+                       n.screening_id                   AS NScreeningID,
+                       u.name                           AS Pname,
+                       u.email                          AS NPemail,
+                       c.child_name                     AS Cname,
+                       DATE(s.date_completed)           AS SscreeningDate,
+                       {$riskExpr}                      AS SRriskLevel
+                  FROM recommendation_notes n
+                  JOIN users u             ON u.user_id = n.parent_user_id
+                  JOIN screening_records s ON s.screening_id = n.screening_id
+                  JOIN children c          ON c.child_id = s.child_id";
 
         $conditions = [];
         $params     = [];
 
         if ($status !== '') {
-            $conditions[]      = 'n.DeliveryStatus = :status';
+            $conditions[]      = 'n.delivery_status = :status';
             $params[':status'] = $status;
         }
         if ($parentEmail !== '') {
-            $conditions[]      = 'n.Pemail = :parent';
+            $conditions[]      = 'u.email = :parent';
             $params[':parent'] = $parentEmail;
         }
         if ($conditions) {
             $sql .= ' WHERE ' . implode(' AND ', $conditions);
         }
-        $sql .= ' ORDER BY n.SentDateTime DESC, n.NoteID DESC';
+        $sql .= ' ORDER BY COALESCE(n.sent_at, n.created_at) DESC, n.note_id DESC';
 
         return $this->rows($sql, $params);
     }
 
-    public function addNote(int|string $admin, string $parentEmail, int $screeningId, string $message): int
+    public function addNote(int|string $admin, string $parentEmail, int $screeningId, string $message): void
     {
-        $adminUsername = $this->resolveAdminUsername($admin);
+        $adminUserId  = $this->resolveAdminUserId($admin);
+        $parentUserId = (int) $this->value('SELECT user_id FROM users WHERE email = :email LIMIT 1', [':email' => $parentEmail]);
 
         DB::insert(
-            "INSERT INTO Recommendation_Note
-                (Ausername, Pemail, ScreeningID, NoteMessage, SentDateTime, DeliveryStatus)
+            "INSERT INTO recommendation_notes
+                (admin_user_id, parent_user_id, screening_id, note_message, delivery_status, sent_at, created_at, updated_at)
              VALUES
-                (:ausername, :pemail, :screening_id, :msg, :sent, 'Sent')",
+                (:admin_id, :parent_id, :screening_id, :msg, 'Sent', NOW(), NOW(), NOW())",
             [
-                ':ausername'    => $adminUsername,
-                ':pemail'       => $parentEmail,
+                ':admin_id'     => $adminUserId,
+                ':parent_id'    => $parentUserId,
                 ':screening_id' => $screeningId,
                 ':msg'          => $message,
-                ':sent'         => now()->toDateTimeString(),
             ]
-        );
-
-        return (int) DB::getPdo()->lastInsertId();
-    }
-
-    public function updateNoteStatus(int $noteId, string $status): void
-    {
-        DB::update(
-            'UPDATE Recommendation_Note SET DeliveryStatus = :status WHERE NoteID = :id',
-            [':status' => $status, ':id' => $noteId]
         );
     }
 
     public function noteStatus(int $noteId): ?string
     {
-        $status = $this->value('SELECT DeliveryStatus FROM Recommendation_Note WHERE NoteID = :id', [':id' => $noteId]);
+        $status = $this->value('SELECT delivery_status FROM recommendation_notes WHERE note_id = :id', [':id' => $noteId]);
         return ($status === false || $status === null) ? null : (string) $status;
     }
 
     public function deleteNote(int $noteId): void
     {
-        DB::delete('DELETE FROM Recommendation_Note WHERE NoteID = :id', [':id' => $noteId]);
+        DB::delete('DELETE FROM recommendation_notes WHERE note_id = :id', [':id' => $noteId]);
     }
 
     public function notesForParent(int $screeningId, string $parentEmail): array
     {
         return $this->rows(
-            'SELECT n.NoteID       AS NoteID,
-                    n.NoteMessage  AS NoteMessage,
-                    n.SentDateTime AS SentDateTime
-               FROM Recommendation_Note n
-              WHERE n.ScreeningID = :sid AND n.Pemail = :parent
-              ORDER BY n.SentDateTime DESC',
+            'SELECT n.note_id                        AS NoteID,
+                    n.note_message                   AS NoteMessage,
+                    COALESCE(n.sent_at, n.created_at) AS SentDateTime
+               FROM recommendation_notes n
+               JOIN users u ON u.user_id = n.parent_user_id
+              WHERE n.screening_id = :sid AND u.email = :parent
+              ORDER BY COALESCE(n.sent_at, n.created_at) DESC',
             [':sid' => $screeningId, ':parent' => $parentEmail]
         );
     }
@@ -605,11 +554,14 @@ class NgoRepository
     public function markNotesRead(int $screeningId, string $parentEmail): void
     {
         DB::update(
-            "UPDATE Recommendation_Note
-                SET DeliveryStatus = 'Read'
-              WHERE ScreeningID = :sid
-                AND Pemail = :parent
-                AND DeliveryStatus = 'Sent'",
+            "UPDATE recommendation_notes n
+               JOIN users u ON u.user_id = n.parent_user_id
+                SET n.delivery_status = 'Read',
+                    n.read_at         = NOW(),
+                    n.updated_at      = NOW()
+              WHERE n.screening_id = :sid
+                AND u.email = :parent
+                AND n.delivery_status = 'Sent'",
             [':sid' => $screeningId, ':parent' => $parentEmail]
         );
     }
@@ -618,54 +570,57 @@ class NgoRepository
 
     public function reports(int|string $admin): array
     {
-        $adminUsername = $this->resolveAdminUsername($admin);
+        $adminUserId = $this->resolveAdminUserId($admin);
         return $this->rows(
-            "SELECT r.ReportID          AS ReportID,
-                    r.Ausername         AS RAusername,
-                    r.ReportType        AS ReportType,
-                    r.ReportFormat      AS ReportFormat,
-                    r.StartDate         AS StartDate,
-                    r.EndDate           AS EndDate,
-                    r.GeneratedDateTime AS GeneratedDateTime
-               FROM Report r
-              WHERE r.Ausername = :ausername
-              ORDER BY r.GeneratedDateTime DESC, r.ReportID DESC",
-            [':ausername' => $adminUsername]
+            "SELECT r.report_id                                   AS ReportID,
+                    COALESCE(adm.username, u.name, u.email, 'admin') AS RAusername,
+                    r.report_type                                 AS ReportType,
+                    r.report_format                               AS ReportFormat,
+                    r.start_date                                  AS StartDate,
+                    r.end_date                                    AS EndDate,
+                    COALESCE(r.generated_at, r.created_at)        AS GeneratedDateTime
+               FROM reports r
+               LEFT JOIN users u            ON u.user_id = r.generated_by_user_id
+               LEFT JOIN administrators adm ON adm.user_id = r.generated_by_user_id
+              WHERE r.generated_by_user_id = :admin_id
+              ORDER BY COALESCE(r.generated_at, r.created_at) DESC, r.report_id DESC",
+            [':admin_id' => $adminUserId]
         );
     }
 
     public function report(int $id, int|string $admin): ?array
     {
-        $adminUsername = $this->resolveAdminUsername($admin);
+        $adminUserId = $this->resolveAdminUserId($admin);
         return $this->row(
-            "SELECT r.ReportID          AS ReportID,
-                    r.Ausername         AS RAusername,
-                    r.ReportType        AS ReportType,
-                    r.ReportFormat      AS ReportFormat,
-                    r.StartDate         AS StartDate,
-                    r.EndDate           AS EndDate,
-                    r.GeneratedDateTime AS GeneratedDateTime
-               FROM Report r
-              WHERE r.ReportID = :id AND r.Ausername = :ausername",
-            [':id' => $id, ':ausername' => $adminUsername]
+            "SELECT r.report_id                                   AS ReportID,
+                    COALESCE(adm.username, u.name, u.email, 'admin') AS RAusername,
+                    r.report_type                                 AS ReportType,
+                    r.report_format                               AS ReportFormat,
+                    r.start_date                                  AS StartDate,
+                    r.end_date                                    AS EndDate,
+                    COALESCE(r.generated_at, r.created_at)        AS GeneratedDateTime
+               FROM reports r
+               LEFT JOIN users u            ON u.user_id = r.generated_by_user_id
+               LEFT JOIN administrators adm ON adm.user_id = r.generated_by_user_id
+              WHERE r.report_id = :id AND r.generated_by_user_id = :admin_id",
+            [':id' => $id, ':admin_id' => $adminUserId]
         );
     }
 
     public function addReport(int|string $admin, string $type, string $format, string $start, string $end): int
     {
-        $adminUsername = $this->resolveAdminUsername($admin);
+        $adminUserId = $this->resolveAdminUserId($admin);
         DB::insert(
-            'INSERT INTO Report
-                (Ausername, ReportType, ReportFormat, StartDate, EndDate, GeneratedDateTime)
+            'INSERT INTO reports
+                (generated_by_user_id, report_type, report_format, start_date, end_date, generated_at, created_at, updated_at)
              VALUES
-                (:ausername, :type, :format, :start, :end, :gen)',
+                (:admin_id, :type, :format, :start, :end, NOW(), NOW(), NOW())',
             [
-                ':ausername' => $adminUsername,
-                ':type'      => $type,
-                ':format'    => $format,
-                ':start'     => $start,
-                ':end'       => $end,
-                ':gen'       => now()->toDateTimeString(),
+                ':admin_id' => $adminUserId,
+                ':type'     => $type,
+                ':format'   => $format,
+                ':start'    => $start,
+                ':end'      => $end,
             ]
         );
         return (int) DB::getPdo()->lastInsertId();
@@ -673,29 +628,28 @@ class NgoRepository
 
     public function deleteReport(int $id, int|string $admin): void
     {
-        $adminUsername = $this->resolveAdminUsername($admin);
+        $adminUserId = $this->resolveAdminUserId($admin);
         DB::delete(
-            'DELETE FROM Report WHERE ReportID = :id AND Ausername = :ausername',
-            [':id' => $id, ':ausername' => $adminUsername]
+            'DELETE FROM reports WHERE report_id = :id AND generated_by_user_id = :admin_id',
+            [':id' => $id, ':admin_id' => $adminUserId]
         );
     }
 
     public function reportScreeningRows(string $start, string $end): array
     {
-        $riskExpr = $this->riskCaseSql('sr.SRriskLevel');
+        $riskExpr = $this->riskCaseSql('s.risk_level');
         return $this->rows(
-            "SELECT s.ScreeningID          AS ScreeningID,
-                    DATE(s.SscreeningDate) AS SscreeningDate,
-                    c.Cname                AS Cname,
-                    p.Pname                AS Pname,
-                    sr.SRscore             AS SRscore,
+            "SELECT s.screening_id         AS ScreeningID,
+                    DATE(s.date_completed) AS SscreeningDate,
+                    c.child_name           AS Cname,
+                    u.name                 AS Pname,
+                    s.total_score          AS SRscore,
                     {$riskExpr}            AS SRriskLevel
-               FROM Screening s
-               JOIN Screening_Result sr ON sr.ScreeningID = s.ScreeningID
-               JOIN Child c             ON c.ChildID = s.ChildID
-               JOIN Parent p            ON p.Pemail = c.Pemail
-              WHERE DATE(s.SscreeningDate) BETWEEN :start AND :end
-              ORDER BY s.SscreeningDate, s.ScreeningID",
+               FROM screening_records s
+               JOIN children c ON c.child_id = s.child_id
+               JOIN users u    ON u.user_id = c.parent_id
+              WHERE DATE(s.date_completed) BETWEEN :start AND :end
+              ORDER BY s.date_completed, s.screening_id",
             [':start' => $start, ':end' => $end]
         );
     }
@@ -705,27 +659,29 @@ class NgoRepository
     public function questions(): array
     {
         return $this->rows(
-            "SELECT q.QuestionID     AS QuestionID,
-                    q.QuestionNumber AS SQquestionNumber,
-                    q.SQquestionText AS SQquestionText,
-                    CASE WHEN q.SQactiveStatus = 1 THEN 'Active' ELSE 'Inactive' END AS SQactiveStatus,
-                    q.Ausername      AS SQAusername,
-                    (SELECT COUNT(*) FROM Screening_Answer a WHERE a.QuestionID = q.QuestionID) AS used_count
-               FROM Screening_Question q
-              ORDER BY q.QuestionNumber"
+            "SELECT q.question_id     AS QuestionID,
+                    q.question_number AS SQquestionNumber,
+                    q.question_text   AS SQquestionText,
+                    CASE WHEN q.is_active = 1 THEN 'Active' ELSE 'Inactive' END AS SQactiveStatus,
+                    COALESCE(adm.username, u.name, CAST(q.maintained_by AS CHAR), '-') AS SQAusername,
+                    (SELECT COUNT(*) FROM question_responses a WHERE a.question_id = q.question_id) AS used_count
+               FROM screening_questions q
+               LEFT JOIN administrators adm ON adm.user_id = q.maintained_by
+               LEFT JOIN users u            ON u.user_id = q.maintained_by
+              ORDER BY q.question_number"
         );
     }
 
     public function question(int $id): ?array
     {
         return $this->row(
-            "SELECT QuestionID     AS QuestionID,
-                    QuestionNumber AS SQquestionNumber,
-                    SQquestionText AS SQquestionText,
-                    CASE WHEN SQactiveStatus = 1 THEN 'Active' ELSE 'Inactive' END AS SQactiveStatus,
-                    Ausername      AS SQAusername
-               FROM Screening_Question
-              WHERE QuestionID = :id",
+            "SELECT question_id     AS QuestionID,
+                    question_number AS SQquestionNumber,
+                    question_text   AS SQquestionText,
+                    CASE WHEN is_active = 1 THEN 'Active' ELSE 'Inactive' END AS SQactiveStatus,
+                    maintained_by   AS SQAusername
+               FROM screening_questions
+              WHERE question_id = :id",
             [':id' => $id]
         );
     }
@@ -733,7 +689,7 @@ class NgoRepository
     public function questionNumberExists(int $number, int $excludeId = 0): bool
     {
         $count = (int) $this->value(
-            'SELECT COUNT(*) FROM Screening_Question WHERE QuestionNumber = :n AND QuestionID <> :id',
+            'SELECT COUNT(*) FROM screening_questions WHERE question_number = :n AND question_id <> :id',
             [':n' => $number, ':id' => $excludeId]
         );
         return $count > 0;
@@ -741,46 +697,48 @@ class NgoRepository
 
     public function saveQuestion(int $id, int $number, string $text, string $status, int|string $admin): void
     {
-        $adminUsername = $this->resolveAdminUsername($admin);
-        $isActive      = ($status === 'Active') ? 1 : 0;
+        $adminUserId = $this->resolveAdminUserId($admin);
+        $isActive    = ($status === 'Active') ? 1 : 0;
 
         if ($id > 0) {
             DB::update(
-                'UPDATE Screening_Question
-                    SET QuestionNumber = :n,
-                        SQquestionText = :t,
-                        SQactiveStatus = :s,
-                        Ausername      = :a
-                  WHERE QuestionID = :id',
-                [':n' => $number, ':t' => $text, ':s' => $isActive, ':a' => $adminUsername, ':id' => $id]
+                'UPDATE screening_questions
+                    SET question_number = :n,
+                        question_text   = :t,
+                        is_active       = :s,
+                        maintained_by   = :a,
+                        updated_at      = NOW()
+                  WHERE question_id = :id',
+                [':n' => $number, ':t' => $text, ':s' => $isActive, ':a' => $adminUserId, ':id' => $id]
             );
         } else {
             DB::insert(
-                'INSERT INTO Screening_Question
-                    (Ausername, QuestionNumber, SQquestionText, SQactiveStatus)
+                'INSERT INTO screening_questions
+                    (question_number, question_text, is_active, maintained_by, created_at, updated_at)
                  VALUES
-                    (:a, :n, :t, :s)',
-                [':a' => $adminUsername, ':n' => $number, ':t' => $text, ':s' => $isActive]
+                    (:n, :t, :s, :a, NOW(), NOW())',
+                [':n' => $number, ':t' => $text, ':s' => $isActive, ':a' => $adminUserId]
             );
         }
     }
 
     public function toggleQuestion(int $id, int|string $admin): ?string
     {
-        $current = $this->value('SELECT SQactiveStatus FROM Screening_Question WHERE QuestionID = :id', [':id' => $id]);
+        $current = $this->value('SELECT is_active FROM screening_questions WHERE question_id = :id', [':id' => $id]);
         if ($current === false || $current === null) {
             return null;
         }
 
-        $adminUsername = $this->resolveAdminUsername($admin);
-        $newBool       = ((int) $current === 1) ? 0 : 1;
+        $adminUserId = $this->resolveAdminUserId($admin);
+        $newBool     = ((int) $current === 1) ? 0 : 1;
 
         DB::update(
-            'UPDATE Screening_Question
-                SET SQactiveStatus = :s,
-                    Ausername      = :a
-              WHERE QuestionID = :id',
-            [':s' => $newBool, ':a' => $adminUsername, ':id' => $id]
+            'UPDATE screening_questions
+                SET is_active     = :s,
+                    maintained_by = :a,
+                    updated_at    = NOW()
+              WHERE question_id = :id',
+            [':s' => $newBool, ':a' => $adminUserId, ':id' => $id]
         );
 
         return $newBool === 1 ? 'Active' : 'Inactive';
@@ -788,11 +746,11 @@ class NgoRepository
 
     public function deleteQuestion(int $id): bool
     {
-        $used = (int) $this->value('SELECT COUNT(*) FROM Screening_Answer WHERE QuestionID = :id', [':id' => $id]);
+        $used = (int) $this->value('SELECT COUNT(*) FROM question_responses WHERE question_id = :id', [':id' => $id]);
         if ($used > 0) {
             return false;
         }
-        DB::delete('DELETE FROM Screening_Question WHERE QuestionID = :id', [':id' => $id]);
+        DB::delete('DELETE FROM screening_questions WHERE question_id = :id', [':id' => $id]);
         return true;
     }
 
