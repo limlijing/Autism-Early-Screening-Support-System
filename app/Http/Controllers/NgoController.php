@@ -757,6 +757,9 @@ public function reportExport(Request $request)
             );
 
             $bundle = $this->buildScreeningReportBundle($record);
+
+            // The parent has opened the report, so the NGO notes of this screening are now Read
+            $this->repo->markNotesRead((int) $selectedScreening->ScreeningID, $parent->Pemail);
         }
     }
 
