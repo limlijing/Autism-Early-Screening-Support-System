@@ -22,7 +22,7 @@ USE `aess_db`;
 SET FOREIGN_KEY_CHECKS = 0;
 DROP VIEW IF EXISTS `activity_requests`, `daily_routine`, `reward`, `routine`, `routine_activity`;
 DROP TABLE IF EXISTS
-  `Therapy_Progress`, `Therapist_Assignment`, `Therapist`,
+  `Therapy_Appointment`, `Therapy_Progress`, `Therapist_Assignment`, `Therapist`,
   `oku_applications`, `password_reset_tokens`, `email_verifications`, `Report`, `migrations`,
   `Reward`, `Activity_Request`, `Activity_Progress`, `Routine_Activity`, `Daily_Routine`,
   `Recommendation_Note`, `Notification`, `Screening_Result`, `Screening_Answer`,
@@ -303,6 +303,24 @@ CREATE TABLE `Therapy_Progress` (
   CONSTRAINT `fk_tp_admin` FOREIGN KEY (`RecordedByAusername`) REFERENCES `NGO_Administrator` (`Ausername`) ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE `Therapy_Appointment` (
+  `AppointmentID` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `AssignmentID` INT UNSIGNED NOT NULL,
+  `AppointmentDateTime` DATETIME NOT NULL,
+  `EndTime` TIME DEFAULT NULL,
+  `TherapyType` VARCHAR(100) DEFAULT NULL,
+  `Location` VARCHAR(255) DEFAULT NULL,
+  `AppointmentStatus` VARCHAR(20) NOT NULL DEFAULT 'Scheduled',
+  `AppointmentNote` VARCHAR(255) DEFAULT NULL,
+  `ScheduledByAusername` VARCHAR(50) NOT NULL,
+  PRIMARY KEY (`AppointmentID`),
+  KEY `idx_tapp_assignment_dt` (`AssignmentID`, `AppointmentDateTime`),
+  KEY `idx_tapp_status_dt` (`AppointmentStatus`, `AppointmentDateTime`),
+  KEY `idx_tapp_admin` (`ScheduledByAusername`),
+  CONSTRAINT `fk_tapp_assignment` FOREIGN KEY (`AssignmentID`) REFERENCES `Therapist_Assignment` (`AssignmentID`) ON DELETE CASCADE,
+  CONSTRAINT `fk_tapp_admin` FOREIGN KEY (`ScheduledByAusername`) REFERENCES `NGO_Administrator` (`Ausername`) ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Email Verification Tokens (Module 1)
 CREATE TABLE `email_verifications` (
   `verification_id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -485,7 +503,9 @@ INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES
 (5, '2026_12_09_000004_create_aess_support_tables', 1),
 (6, '2026_12_09_000005_create_aess_auth_tables', 1),
 (7, '2026_12_14_000001_create_oku_applications_table', 1),
-(8, '2026_12_23_000001_create_therapist_tables', 1);
+(8, '2026_12_23_000001_create_therapist_tables', 1),
+(9, '2026_12_23_000002_create_therapy_appointments_table', 1),
+(10, '2026_12_23_000003_add_details_to_therapy_appointments_table', 1);
 
 COMMIT;
 

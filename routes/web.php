@@ -173,6 +173,9 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     Route::post('/therapists/action', [NgoTherapistController::class, 'therapistAction'])->name('admin.therapists.action');
     Route::post('/therapists/assign', [NgoTherapistController::class, 'assignChild'])->name('admin.therapists.assign');
     Route::post('/therapists/assignment-action', [NgoTherapistController::class, 'assignmentAction'])->name('admin.therapists.assignment.action');
+    Route::post('/therapists/appointments', [NgoTherapistController::class, 'scheduleAppointment'])->name('admin.therapists.appointments.store');
+    Route::post('/therapists/appointments/reschedule', [NgoTherapistController::class, 'rescheduleAppointment'])->name('admin.therapists.appointments.reschedule');
+    Route::post('/therapists/appointments/action', [NgoTherapistController::class, 'appointmentAction'])->name('admin.therapists.appointments.action');
     Route::get('/therapists/progress/{assignment}', [NgoTherapistController::class, 'progress'])->whereNumber('assignment')->name('admin.therapists.progress');
     Route::post('/therapists/progress/{assignment}', [NgoTherapistController::class, 'storeProgress'])->whereNumber('assignment')->name('admin.therapists.progress.store');
 });

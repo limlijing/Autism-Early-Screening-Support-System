@@ -960,7 +960,14 @@ class NgoRepository
                           FROM Therapy_Progress tp2
                          WHERE tp2.AssignmentID = ta.AssignmentID
                          ORDER BY tp2.SessionDate DESC, tp2.TherapyProgressID DESC
-                         LIMIT 1) AS latest_progress_status
+                         LIMIT 1) AS latest_progress_status,
+                       (SELECT COUNT(*) FROM Therapy_Appointment apc WHERE apc.AssignmentID = ta.AssignmentID) AS appointment_count,
+                       (SELECT apn.AppointmentDateTime
+                          FROM Therapy_Appointment apn
+                         WHERE apn.AssignmentID = ta.AssignmentID
+                           AND apn.AppointmentStatus = 'Scheduled'
+                         ORDER BY apn.AppointmentDateTime ASC
+                         LIMIT 1) AS next_appointment_dt
                   FROM Therapist_Assignment ta
                   JOIN Child c     ON c.ChildID = ta.ChildID
                   JOIN Parent p    ON p.Pemail = c.Pemail
@@ -1136,6 +1143,177 @@ class NgoRepository
     public function countTotalTherapyLogs(): int
     {
         return (int) $this->value('SELECT COUNT(*) FROM Therapy_Progress');
+    }
+
+    // ============================ Therapy Appointments ============================
+
+    public function therapyAppointments(
+        int $therapistId = 0,
+        string $status = '',
+        int $assignmentId = 0,
+        int $childId = 0,
+        string $date = ''
+    ): array {
+        $sql = 'SELECT ap.AppointmentID,
+                       ap.AssignmentID,
+                       ap.AppointmentDateTime,
+                       ap.EndTime,
+                       ap.TherapyType,
+                       ap.Location,
+                       ap.AppointmentStatus,
+                       ap.AppointmentNote,
+                       ap.ScheduledByAusername,
+                       ta.ChildID,
+                       ta.TherapistID,
+                       ta.AssignmentStatus,
+                       c.Cname,
+                       p.Pname,
+                       p.Pemail,
+                       t.Tname,
+                       t.Tspecialization,
+                       t.Temail
+                  FROM Therapy_Appointment ap
+                  JOIN Therapist_Assignment ta ON ta.AssignmentID = ap.AssignmentID
+                  JOIN Child c                 ON c.ChildID = ta.ChildID
+                  JOIN Parent p                ON p.Pemail = c.Pemail
+                  JOIN Therapist t             ON t.TherapistID = ta.TherapistID';
+
+        $conditions = [];
+        $params     = [];
+
+        if ($therapistId > 0) {
+            $conditions[]   = 'ta.TherapistID = :tid';
+            $params[':tid'] = $therapistId;
+        }
+        if ($childId > 0) {
+            $conditions[]   = 'ta.ChildID = :cid';
+            $params[':cid'] = $childId;
+        }
+        if ($date !== '' && $this->isValidDate($date)) {
+            $conditions[]     = 'DATE(ap.AppointmentDateTime) = :appdate';
+            $params[':appdate'] = $date;
+        }
+        if ($status !== '') {
+            $conditions[]      = 'ap.AppointmentStatus = :status';
+            $params[':status'] = $status;
+        }
+        if ($assignmentId > 0) {
+            $conditions[]   = 'ap.AssignmentID = :aid';
+            $params[':aid'] = $assignmentId;
+        }
+        if ($conditions) {
+            $sql .= ' WHERE ' . implode(' AND ', $conditions);
+        }
+        $sql .= ' ORDER BY ap.AppointmentDateTime DESC, ap.AppointmentID DESC';
+
+        return $this->rows($sql, $params);
+    }
+
+    public function therapyAppointment(int $appointmentId): ?array
+    {
+        return $this->row(
+            'SELECT ap.AppointmentID,
+                    ap.AssignmentID,
+                    ap.AppointmentDateTime,
+                    ap.EndTime,
+                    ap.TherapyType,
+                    ap.Location,
+                    ap.AppointmentStatus,
+                    ap.AppointmentNote,
+                    ap.ScheduledByAusername,
+                    ta.ChildID,
+                    ta.TherapistID,
+                    ta.AssignmentStatus,
+                    c.Cname,
+                    p.Pname,
+                    p.Pemail,
+                    t.Tname,
+                    t.Tspecialization,
+                    t.Temail
+               FROM Therapy_Appointment ap
+               JOIN Therapist_Assignment ta ON ta.AssignmentID = ap.AssignmentID
+               JOIN Child c                 ON c.ChildID = ta.ChildID
+               JOIN Parent p                ON p.Pemail = c.Pemail
+               JOIN Therapist t             ON t.TherapistID = ta.TherapistID
+              WHERE ap.AppointmentID = :id',
+            [':id' => $appointmentId]
+        );
+    }
+
+    public function scheduleTherapyAppointment(
+        int $assignmentId,
+        string $appointmentDateTime,
+        ?string $endTime,
+        ?string $therapyType,
+        ?string $location,
+        ?string $note,
+        int|string $admin
+    ): int {
+        $adminUsername = $this->resolveAdminUsername($admin);
+
+        DB::insert(
+            "INSERT INTO Therapy_Appointment
+                (AssignmentID, AppointmentDateTime, EndTime, TherapyType, Location, AppointmentStatus, AppointmentNote, ScheduledByAusername)
+             VALUES
+                (:aid, :dt, :endtime, :ttype, :loc, 'Scheduled', :note, :admin)",
+            [
+                ':aid'     => $assignmentId,
+                ':dt'      => $appointmentDateTime,
+                ':endtime' => $endTime ?: null,
+                ':ttype'   => $therapyType ?: null,
+                ':loc'     => $location ?: null,
+                ':note'    => $note ?: null,
+                ':admin'   => $adminUsername,
+            ]
+        );
+
+        return (int) DB::getPdo()->lastInsertId();
+    }
+
+    public function rescheduleTherapyAppointment(
+        int $appointmentId,
+        string $appointmentDateTime,
+        ?string $endTime,
+        ?string $therapyType,
+        ?string $location,
+        ?string $note
+    ): void {
+        DB::update(
+            "UPDATE Therapy_Appointment
+                SET AppointmentDateTime = :dt,
+                    EndTime = :endtime,
+                    TherapyType = :ttype,
+                    Location = :loc,
+                    AppointmentNote = :note,
+                    AppointmentStatus = 'Scheduled'
+              WHERE AppointmentID = :id",
+            [
+                ':dt'      => $appointmentDateTime,
+                ':endtime' => $endTime ?: null,
+                ':ttype'   => $therapyType ?: null,
+                ':loc'     => $location ?: null,
+                ':note'    => $note ?: null,
+                ':id'      => $appointmentId,
+            ]
+        );
+    }
+
+    public function updateTherapyAppointmentStatus(int $appointmentId, string $status): void
+    {
+        DB::update(
+            'UPDATE Therapy_Appointment SET AppointmentStatus = :s WHERE AppointmentID = :id',
+            [':s' => $status, ':id' => $appointmentId]
+        );
+    }
+
+    public function deleteTherapyAppointment(int $appointmentId): void
+    {
+        DB::delete('DELETE FROM Therapy_Appointment WHERE AppointmentID = :id', [':id' => $appointmentId]);
+    }
+
+    public function countScheduledAppointments(): int
+    {
+        return (int) $this->value("SELECT COUNT(*) FROM Therapy_Appointment WHERE AppointmentStatus = 'Scheduled'");
     }
 
     // ============================ Formatting & Validation Helpers ============================

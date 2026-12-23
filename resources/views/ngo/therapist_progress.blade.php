@@ -7,6 +7,11 @@
         'Stable'          => 'primary',
         'Needs Attention' => 'danger',
     ];
+    $appointmentColours = [
+        'Scheduled' => 'primary',
+        'Completed' => 'success',
+        'Cancelled' => 'secondary',
+    ];
     $totalRoutine = $activityStats['Completed'] + $activityStats['In Progress'] + $activityStats['Skipped'];
 @endphp
 
@@ -91,6 +96,59 @@
                 </table>
             @endif
         </div>
+    </div>
+</div>
+
+<!-- Scheduled Therapy Appointments for this Assignment -->
+<div class="card p-3 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h5 class="mb-0">Appointment History ({{ count($childAppointments) }})</h5>
+        <a href="{{ route('admin.therapists', ['tab' => 'appointments', 'follow_up' => 1]) }}" class="btn btn-sm btn-outline-danger">
+            + Schedule Follow-up Session
+        </a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Date &amp; Time</th>
+                    <th>Therapy Type</th>
+                    <th>Location</th>
+                    <th>Status</th>
+                    <th>Notes</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+            @forelse ($childAppointments as $ap)
+                @php
+                    $apStart = date('d M Y, h:i A', strtotime($ap['AppointmentDateTime']));
+                    $apRange = !empty($ap['EndTime'])
+                        ? $apStart . ' - ' . date('h:i A', strtotime(date('Y-m-d', strtotime($ap['AppointmentDateTime'])) . ' ' . $ap['EndTime']))
+                        : $apStart;
+                @endphp
+                <tr>
+                    <td><strong>{{ $apRange }}</strong></td>
+                    <td>{{ $ap['TherapyType'] ?: $record['Tspecialization'] }}</td>
+                    <td>{{ !empty($ap['Location']) ? $ap['Location'] : '-' }}</td>
+                    <td>
+                        <span class="badge text-bg-{{ $appointmentColours[$ap['AppointmentStatus']] ?? 'secondary' }}">
+                            {{ $ap['AppointmentStatus'] }}
+                        </span>
+                    </td>
+                    <td>{{ !empty($ap['AppointmentNote']) ? $ap['AppointmentNote'] : '-' }}</td>
+                    <td>
+                        @if ($ap['AppointmentStatus'] !== 'Completed')
+                            <a href="{{ route('admin.therapists', ['tab' => 'appointments', 'reschedule' => (int) $ap['AppointmentID']]) }}"
+                               class="btn btn-sm btn-outline-primary">Reschedule</a>
+                        @endif
+                    </td>
+                </tr>
+            @empty
+                <tr><td colspan="6" class="text-muted">No therapy appointments recorded for this assignment yet.</td></tr>
+            @endforelse
+            </tbody>
+        </table>
     </div>
 </div>
 
