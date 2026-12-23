@@ -22,6 +22,7 @@ USE `aess_db`;
 SET FOREIGN_KEY_CHECKS = 0;
 DROP VIEW IF EXISTS `activity_requests`, `daily_routine`, `reward`, `routine`, `routine_activity`;
 DROP TABLE IF EXISTS
+  `Therapy_Progress`, `Therapist_Assignment`, `Therapist`,
   `oku_applications`, `password_reset_tokens`, `email_verifications`, `Report`, `migrations`,
   `Reward`, `Activity_Request`, `Activity_Progress`, `Routine_Activity`, `Daily_Routine`,
   `Recommendation_Note`, `Notification`, `Screening_Result`, `Screening_Answer`,
@@ -256,6 +257,52 @@ CREATE TABLE `Report` (
   CONSTRAINT `fk_report_admin` FOREIGN KEY (`Ausername`) REFERENCES `NGO_Administrator` (`Ausername`) ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Therapist Management & Child Assignment Module (NGO Admin Mode)
+CREATE TABLE `Therapist` (
+  `TherapistID` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `Tname` VARCHAR(100) NOT NULL,
+  `Tspecialization` VARCHAR(100) NOT NULL,
+  `Temail` VARCHAR(255) DEFAULT NULL,
+  `Tphone` VARCHAR(20) DEFAULT NULL,
+  `Tstatus` VARCHAR(20) NOT NULL DEFAULT 'Active',
+  `Ausername` VARCHAR(50) NOT NULL,
+  PRIMARY KEY (`TherapistID`),
+  KEY `idx_therapist_admin` (`Ausername`),
+  CONSTRAINT `fk_therapist_admin` FOREIGN KEY (`Ausername`) REFERENCES `NGO_Administrator` (`Ausername`) ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `Therapist_Assignment` (
+  `AssignmentID` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `ChildID` INT UNSIGNED NOT NULL,
+  `TherapistID` INT UNSIGNED NOT NULL,
+  `Ausername` VARCHAR(50) NOT NULL,
+  `AssignedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `AssignmentStatus` VARCHAR(20) NOT NULL DEFAULT 'Active',
+  `AssignmentNote` VARCHAR(255) DEFAULT NULL,
+  PRIMARY KEY (`AssignmentID`),
+  KEY `idx_ta_therapist_status` (`TherapistID`, `AssignmentStatus`),
+  KEY `idx_ta_child_status` (`ChildID`, `AssignmentStatus`),
+  KEY `idx_ta_admin` (`Ausername`),
+  CONSTRAINT `fk_ta_child` FOREIGN KEY (`ChildID`) REFERENCES `Child` (`ChildID`) ON DELETE CASCADE,
+  CONSTRAINT `fk_ta_therapist` FOREIGN KEY (`TherapistID`) REFERENCES `Therapist` (`TherapistID`) ON DELETE CASCADE,
+  CONSTRAINT `fk_ta_admin` FOREIGN KEY (`Ausername`) REFERENCES `NGO_Administrator` (`Ausername`) ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `Therapy_Progress` (
+  `TherapyProgressID` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `AssignmentID` INT UNSIGNED NOT NULL,
+  `SessionDate` DATE NOT NULL,
+  `ProgressStatus` VARCHAR(20) NOT NULL,
+  `ProgressNote` TEXT NOT NULL,
+  `RecordedByAusername` VARCHAR(50) NOT NULL,
+  `UpdatedDateTime` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`TherapyProgressID`),
+  KEY `idx_tp_assignment_date` (`AssignmentID`, `SessionDate`),
+  KEY `idx_tp_admin` (`RecordedByAusername`),
+  CONSTRAINT `fk_tp_assignment` FOREIGN KEY (`AssignmentID`) REFERENCES `Therapist_Assignment` (`AssignmentID`) ON DELETE CASCADE,
+  CONSTRAINT `fk_tp_admin` FOREIGN KEY (`RecordedByAusername`) REFERENCES `NGO_Administrator` (`Ausername`) ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Email Verification Tokens (Module 1)
 CREATE TABLE `email_verifications` (
   `verification_id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -437,7 +484,8 @@ INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES
 (4, '2026_12_09_000003_create_aess_routine_tables', 1),
 (5, '2026_12_09_000004_create_aess_support_tables', 1),
 (6, '2026_12_09_000005_create_aess_auth_tables', 1),
-(7, '2026_12_14_000001_create_oku_applications_table', 1);
+(7, '2026_12_14_000001_create_oku_applications_table', 1),
+(8, '2026_12_23_000001_create_therapist_tables', 1);
 
 COMMIT;
 

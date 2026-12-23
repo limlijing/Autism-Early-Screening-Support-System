@@ -4,8 +4,9 @@
         'accounts'  => [route('admin.accounts'),  'Account Management',   'bi-people'],
         'records'   => [route('admin.records'),   'Screening Records',    'bi-clipboard2-pulse'],
         'history'   => [route('admin.history'),   'Screening History',    'bi-clock-history'],
-        'notes'     => [route('admin.notes'),     'Recommendation Notes', 'bi-chat-left-text'],
-        'reports'   => [route('admin.report'),    'Reports',              'bi-file-earmark-bar-graph'],
+        'notes'      => [route('admin.notes'),      'Recommendation Notes',  'bi-chat-left-text'],
+        'therapists' => [route('admin.therapists'), 'Therapists & Progress', 'bi-heart-pulse'],
+        'reports'    => [route('admin.report'),     'Reports',               'bi-file-earmark-bar-graph'],
     ];
 
     $adminMenu = [
@@ -16,7 +17,7 @@
     $adminUsername = auth()->user()?->administrator?->Ausername ?? 'admin';
     $adminInitial  = strtoupper(mb_substr($adminUsername, 0, 1));
     $notifCount    = auth()->id()
-        ? \Illuminate\Support\Facades\DB::table('notification')->where('UserID', auth()->id())->count()
+        ? \Illuminate\Support\Facades\DB::table('Notification')->where('UserID', auth()->id())->count()
         : 0;
 @endphp
 <!DOCTYPE html>

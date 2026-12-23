@@ -796,6 +796,348 @@ class NgoRepository
         return true;
     }
 
+    // ============================ Therapists & Assignments ============================
+
+    public function therapists(): array
+    {
+        return $this->rows(
+            "SELECT t.TherapistID,
+                    t.Tname,
+                    t.Tspecialization,
+                    t.Temail,
+                    t.Tphone,
+                    t.Tstatus,
+                    t.Ausername,
+                    (SELECT COUNT(*) FROM Therapist_Assignment ta WHERE ta.TherapistID = t.TherapistID AND ta.AssignmentStatus = 'Active') AS active_children,
+                    (SELECT COUNT(*) FROM Therapist_Assignment ta WHERE ta.TherapistID = t.TherapistID) AS total_assignments
+               FROM Therapist t
+              ORDER BY CASE WHEN t.Tstatus = 'Active' THEN 0 ELSE 1 END, t.Tname"
+        );
+    }
+
+    public function activeTherapists(): array
+    {
+        return $this->rows(
+            "SELECT TherapistID, Tname, Tspecialization
+               FROM Therapist
+              WHERE Tstatus = 'Active'
+              ORDER BY Tname"
+        );
+    }
+
+    public function therapist(int $id): ?array
+    {
+        return $this->row(
+            'SELECT TherapistID, Tname, Tspecialization, Temail, Tphone, Tstatus, Ausername
+               FROM Therapist
+              WHERE TherapistID = :id',
+            [':id' => $id]
+        );
+    }
+
+    public function saveTherapist(
+        int $id,
+        string $name,
+        string $specialization,
+        ?string $email,
+        ?string $phone,
+        string $status,
+        int|string $admin
+    ): int {
+        $adminUsername = $this->resolveAdminUsername($admin);
+
+        if ($id > 0) {
+            DB::update(
+                'UPDATE Therapist
+                    SET Tname           = :name,
+                        Tspecialization = :spec,
+                        Temail          = :email,
+                        Tphone          = :phone,
+                        Tstatus         = :status,
+                        Ausername       = :admin
+                  WHERE TherapistID = :id',
+                [
+                    ':name'   => $name,
+                    ':spec'   => $specialization,
+                    ':email'  => $email ?: null,
+                    ':phone'  => $phone ?: null,
+                    ':status' => $status,
+                    ':admin'  => $adminUsername,
+                    ':id'     => $id,
+                ]
+            );
+            return $id;
+        }
+
+        DB::insert(
+            'INSERT INTO Therapist (Tname, Tspecialization, Temail, Tphone, Tstatus, Ausername)
+             VALUES (:name, :spec, :email, :phone, :status, :admin)',
+            [
+                ':name'   => $name,
+                ':spec'   => $specialization,
+                ':email'  => $email ?: null,
+                ':phone'  => $phone ?: null,
+                ':status' => $status,
+                ':admin'  => $adminUsername,
+            ]
+        );
+
+        return (int) DB::getPdo()->lastInsertId();
+    }
+
+    public function toggleTherapist(int $id): ?string
+    {
+        $current = $this->value('SELECT Tstatus FROM Therapist WHERE TherapistID = :id', [':id' => $id]);
+        if ($current === false || $current === null) {
+            return null;
+        }
+
+        $next = ($current === 'Active') ? 'Inactive' : 'Active';
+        DB::update('UPDATE Therapist SET Tstatus = :s WHERE TherapistID = :id', [':s' => $next, ':id' => $id]);
+
+        return $next;
+    }
+
+    public function deleteTherapist(int $id): bool
+    {
+        $active = (int) $this->value(
+            "SELECT COUNT(*) FROM Therapist_Assignment WHERE TherapistID = :id AND AssignmentStatus = 'Active'",
+            [':id' => $id]
+        );
+        if ($active > 0) {
+            return false;
+        }
+
+        DB::delete('DELETE FROM Therapist WHERE TherapistID = :id', [':id' => $id]);
+        return true;
+    }
+
+    public function childrenWithRiskForAssign(): array
+    {
+        $riskExpr = $this->riskCaseSql('sr.SRriskLevel');
+        return $this->rows(
+            "SELECT c.ChildID,
+                    c.Cname,
+                    p.Pname,
+                    p.Pemail,
+                    (SELECT {$riskExpr}
+                       FROM Screening s
+                       JOIN Screening_Result sr ON sr.ScreeningID = s.ScreeningID
+                      WHERE s.ChildID = c.ChildID
+                      ORDER BY s.SscreeningDate DESC, s.ScreeningID DESC
+                      LIMIT 1) AS latest_risk
+               FROM Child c
+               JOIN Parent p ON p.Pemail = c.Pemail
+              ORDER BY c.Cname"
+        );
+    }
+
+    public function assignments(int $therapistId = 0, string $status = ''): array
+    {
+        $riskExpr = $this->riskCaseSql('sr.SRriskLevel');
+        $sql = "SELECT ta.AssignmentID,
+                       ta.ChildID,
+                       ta.TherapistID,
+                       ta.Ausername,
+                       ta.AssignedDate,
+                       ta.AssignmentStatus,
+                       ta.AssignmentNote,
+                       c.Cname,
+                       c.Cgender,
+                       c.Cdateofbirth,
+                       p.Pname,
+                       p.Pemail,
+                       t.Tname,
+                       t.Tspecialization,
+                       (SELECT {$riskExpr}
+                          FROM Screening s
+                          JOIN Screening_Result sr ON sr.ScreeningID = s.ScreeningID
+                         WHERE s.ChildID = c.ChildID
+                         ORDER BY s.SscreeningDate DESC, s.ScreeningID DESC
+                         LIMIT 1) AS latest_risk,
+                       (SELECT COUNT(*) FROM Therapy_Progress tp WHERE tp.AssignmentID = ta.AssignmentID) AS progress_count,
+                       (SELECT tp2.ProgressStatus
+                          FROM Therapy_Progress tp2
+                         WHERE tp2.AssignmentID = ta.AssignmentID
+                         ORDER BY tp2.SessionDate DESC, tp2.TherapyProgressID DESC
+                         LIMIT 1) AS latest_progress_status
+                  FROM Therapist_Assignment ta
+                  JOIN Child c     ON c.ChildID = ta.ChildID
+                  JOIN Parent p    ON p.Pemail = c.Pemail
+                  JOIN Therapist t ON t.TherapistID = ta.TherapistID";
+
+        $conditions = [];
+        $params     = [];
+
+        if ($therapistId > 0) {
+            $conditions[]   = 'ta.TherapistID = :tid';
+            $params[':tid'] = $therapistId;
+        }
+        if ($status !== '') {
+            $conditions[]      = 'ta.AssignmentStatus = :status';
+            $params[':status'] = $status;
+        }
+        if ($conditions) {
+            $sql .= ' WHERE ' . implode(' AND ', $conditions);
+        }
+        $sql .= ' ORDER BY ta.AssignedDate DESC, ta.AssignmentID DESC';
+
+        return $this->rows($sql, $params);
+    }
+
+    public function assignment(int $assignmentId): ?array
+    {
+        return $this->row(
+            'SELECT ta.AssignmentID,
+                    ta.ChildID,
+                    ta.TherapistID,
+                    ta.Ausername,
+                    ta.AssignedDate,
+                    ta.AssignmentStatus,
+                    ta.AssignmentNote,
+                    c.Cname,
+                    c.Cgender,
+                    c.Cdateofbirth,
+                    c.CMykad,
+                    c.Crace,
+                    c.Cnotes,
+                    p.Pname,
+                    p.Pemail,
+                    t.Tname,
+                    t.Tspecialization,
+                    t.Temail,
+                    t.Tphone
+               FROM Therapist_Assignment ta
+               JOIN Child c     ON c.ChildID = ta.ChildID
+               JOIN Parent p    ON p.Pemail = c.Pemail
+               JOIN Therapist t ON t.TherapistID = ta.TherapistID
+              WHERE ta.AssignmentID = :id',
+            [':id' => $assignmentId]
+        );
+    }
+
+    public function activeAssignmentExists(int $childId, int $therapistId): bool
+    {
+        return (int) $this->value(
+            "SELECT COUNT(*)
+               FROM Therapist_Assignment
+              WHERE ChildID = :cid
+                AND TherapistID = :tid
+                AND AssignmentStatus = 'Active'",
+            [':cid' => $childId, ':tid' => $therapistId]
+        ) > 0;
+    }
+
+    public function assignChildToTherapist(int $childId, int $therapistId, ?string $note, int|string $admin): int
+    {
+        $adminUsername = $this->resolveAdminUsername($admin);
+
+        DB::insert(
+            "INSERT INTO Therapist_Assignment
+                (ChildID, TherapistID, Ausername, AssignedDate, AssignmentStatus, AssignmentNote)
+             VALUES
+                (:cid, :tid, :admin, :dt, 'Active', :note)",
+            [
+                ':cid'   => $childId,
+                ':tid'   => $therapistId,
+                ':admin' => $adminUsername,
+                ':dt'    => now()->toDateTimeString(),
+                ':note'  => $note ?: null,
+            ]
+        );
+
+        return (int) DB::getPdo()->lastInsertId();
+    }
+
+    public function updateAssignmentStatus(int $assignmentId, string $status): void
+    {
+        DB::update(
+            'UPDATE Therapist_Assignment SET AssignmentStatus = :s WHERE AssignmentID = :id',
+            [':s' => $status, ':id' => $assignmentId]
+        );
+    }
+
+    public function deleteAssignment(int $assignmentId): void
+    {
+        DB::delete('DELETE FROM Therapist_Assignment WHERE AssignmentID = :id', [':id' => $assignmentId]);
+    }
+
+    public function therapyProgressLogs(int $assignmentId): array
+    {
+        return $this->rows(
+            'SELECT TherapyProgressID,
+                    AssignmentID,
+                    SessionDate,
+                    ProgressStatus,
+                    ProgressNote,
+                    RecordedByAusername,
+                    UpdatedDateTime
+               FROM Therapy_Progress
+              WHERE AssignmentID = :aid
+              ORDER BY SessionDate DESC, TherapyProgressID DESC',
+            [':aid' => $assignmentId]
+        );
+    }
+
+    public function addTherapyProgress(
+        int $assignmentId,
+        string $sessionDate,
+        string $status,
+        string $note,
+        int|string $admin
+    ): int {
+        $adminUsername = $this->resolveAdminUsername($admin);
+
+        DB::insert(
+            'INSERT INTO Therapy_Progress
+                (AssignmentID, SessionDate, ProgressStatus, ProgressNote, RecordedByAusername, UpdatedDateTime)
+             VALUES
+                (:aid, :sdate, :status, :note, :admin, :dt)',
+            [
+                ':aid'    => $assignmentId,
+                ':sdate'  => $sessionDate,
+                ':status' => $status,
+                ':note'   => $note,
+                ':admin'  => $adminUsername,
+                ':dt'     => now()->toDateTimeString(),
+            ]
+        );
+
+        return (int) DB::getPdo()->lastInsertId();
+    }
+
+    public function deleteTherapyProgress(int $progressId, int $assignmentId): void
+    {
+        DB::delete(
+            'DELETE FROM Therapy_Progress WHERE TherapyProgressID = :pid AND AssignmentID = :aid',
+            [':pid' => $progressId, ':aid' => $assignmentId]
+        );
+    }
+
+    public function childActivityStats(int $childId): array
+    {
+        $rows = $this->rows(
+            'SELECT ActivityStatus AS status, COUNT(*) AS total
+               FROM Activity_Progress
+              WHERE ChildID = :cid
+              GROUP BY ActivityStatus',
+            [':cid' => $childId]
+        );
+
+        $stats = ['Completed' => 0, 'In Progress' => 0, 'Skipped' => 0];
+        foreach ($rows as $row) {
+            if (isset($stats[$row['status']])) {
+                $stats[$row['status']] = (int) $row['total'];
+            }
+        }
+        return $stats;
+    }
+
+    public function countTotalTherapyLogs(): int
+    {
+        return (int) $this->value('SELECT COUNT(*) FROM Therapy_Progress');
+    }
+
     // ============================ Formatting & Validation Helpers ============================
 
     public function isValidDate($text): bool

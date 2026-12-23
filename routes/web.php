@@ -7,6 +7,7 @@ use App\Http\Controllers\ChildModeController;
 use App\Http\Controllers\EmailVerificationController;
 use App\Http\Controllers\OkuController;
 use App\Http\Controllers\NgoController;
+use App\Http\Controllers\NgoTherapistController;
 use App\Http\Controllers\ParentController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\RoutineController;
@@ -165,4 +166,13 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     Route::post('/report', [NgoController::class, 'reportAction'])->name('admin.report.action');
     Route::get('/report/view', [NgoController::class, 'reportView'])->name('admin.report.view');
     Route::get('/report/export', [NgoController::class, 'reportExport'])->name('admin.report.export');
+
+    // Therapist Management, Child Assignment & Progress Monitoring (inside NGO Admin Mode)
+    Route::get('/therapists', [NgoTherapistController::class, 'index'])->name('admin.therapists');
+    Route::post('/therapists', [NgoTherapistController::class, 'saveTherapist'])->name('admin.therapists.save');
+    Route::post('/therapists/action', [NgoTherapistController::class, 'therapistAction'])->name('admin.therapists.action');
+    Route::post('/therapists/assign', [NgoTherapistController::class, 'assignChild'])->name('admin.therapists.assign');
+    Route::post('/therapists/assignment-action', [NgoTherapistController::class, 'assignmentAction'])->name('admin.therapists.assignment.action');
+    Route::get('/therapists/progress/{assignment}', [NgoTherapistController::class, 'progress'])->whereNumber('assignment')->name('admin.therapists.progress');
+    Route::post('/therapists/progress/{assignment}', [NgoTherapistController::class, 'storeProgress'])->whereNumber('assignment')->name('admin.therapists.progress.store');
 });
