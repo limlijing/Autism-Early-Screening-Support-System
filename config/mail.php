@@ -70,6 +70,12 @@ return [
             'key' => env('BREVO_API_KEY'),
         ],
 
+        'gmail_webhook' => [
+            'transport' => 'gmail_webhook',
+            'url' => env('GMAIL_WEBHOOK_URL'),
+            'secret' => env('GMAIL_WEBHOOK_SECRET', ''),
+        ],
+
         'sendmail' => [
             'transport' => 'sendmail',
             'path' => env('MAIL_SENDMAIL_PATH', '/usr/sbin/sendmail -bs -i'),
