@@ -107,21 +107,21 @@ class NgoController extends Controller
     };
 
     // Row 1 KPI counts
-    $totalParents  = DB::table('parent')->count();
-    $totalChildren = DB::table('child')->count();
+    $totalParents  = DB::table('Parent')->count();
+    $totalChildren = DB::table('Child')->count();
 
-    $screeningBase = DB::table('screening');
+    $screeningBase = DB::table('Screening');
     if ($startDate) {
-        $screeningBase->where('screening.SscreeningDate', '>=', $startDate);
+        $screeningBase->where('Screening.SscreeningDate', '>=', $startDate);
     }
 
     $totalScreenings     = (clone $screeningBase)->count();
-    $completedScreenings = (clone $screeningBase)->where('screening.Sstatus', 'Completed')->count();
+    $completedScreenings = (clone $screeningBase)->where('Screening.Sstatus', 'Completed')->count();
 
     // Risk level breakdown (counted in PHP to avoid MySQL ONLY_FULL_GROUP_BY quirks)
     $riskRows = (clone $screeningBase)
-        ->leftJoin('screening_result', 'screening_result.ScreeningID', '=', 'screening.ScreeningID')
-        ->pluck('screening_result.SRriskLevel');
+        ->leftJoin('Screening_Result', 'Screening_Result.ScreeningID', '=', 'Screening.ScreeningID')
+        ->pluck('Screening_Result.SRriskLevel');
 
     $riskCounts = ['low' => 0, 'moderate' => 0, 'high' => 0, 'pending' => 0];
     foreach ($riskRows as $level) {
@@ -140,15 +140,15 @@ class NgoController extends Controller
     $flaggedCases = $riskCounts['high'] + $riskCounts['moderate'];
 
     $pendingReviews = (clone $screeningBase)
-        ->join('screening_result', 'screening_result.ScreeningID', '=', 'screening.ScreeningID')
+        ->join('Screening_Result', 'Screening_Result.ScreeningID', '=', 'Screening.ScreeningID')
         ->where(function ($q) {
-            $q->whereRaw('LOWER(screening_result.SRriskLevel) LIKE ?', ['%high%'])
-              ->orWhereRaw('LOWER(screening_result.SRriskLevel) LIKE ?', ['%moderate%']);
+            $q->whereRaw('LOWER(Screening_Result.SRriskLevel) LIKE ?', ['%high%'])
+              ->orWhereRaw('LOWER(Screening_Result.SRriskLevel) LIKE ?', ['%moderate%']);
         })
         ->whereNotExists(function ($q) {
             $q->select(DB::raw(1))
-              ->from('recommendation_note')
-              ->whereColumn('recommendation_note.ScreeningID', 'screening.ScreeningID');
+              ->from('Recommendation_Note')
+              ->whereColumn('Recommendation_Note.ScreeningID', 'Screening.ScreeningID');
         })
         ->count();
 
@@ -160,7 +160,7 @@ class NgoController extends Controller
         $monthMap[$m->format('Y-m')] = ['label' => $m->format('M'), 'count' => 0];
     }
 
-    $recentDates = DB::table('screening')
+    $recentDates = DB::table('Screening')
         ->where('SscreeningDate', '>=', $sixMonthsStart)
         ->pluck('SscreeningDate');
 
@@ -176,56 +176,56 @@ class NgoController extends Controller
     $sixMonthTotal   = array_sum($monthData);
 
     // Row 3 Left: Recent Screenings (max 5)
-    $recentScreeningsQuery = DB::table('screening')
-        ->join('child', 'child.ChildID', '=', 'screening.ChildID')
-        ->join('parent', 'parent.Pemail', '=', 'child.Pemail')
-        ->leftJoin('screening_result', 'screening_result.ScreeningID', '=', 'screening.ScreeningID')
+    $recentScreeningsQuery = DB::table('Screening')
+        ->join('Child', 'Child.ChildID', '=', 'Screening.ChildID')
+        ->join('Parent', 'Parent.Pemail', '=', 'Child.Pemail')
+        ->leftJoin('Screening_Result', 'Screening_Result.ScreeningID', '=', 'Screening.ScreeningID')
         ->select(
-            'screening.ScreeningID',
-            'screening.SscreeningDate',
-            'screening.Sstatus',
-            'child.Cname',
-            'parent.Pname',
-            'screening_result.SRscore',
-            'screening_result.SRriskLevel'
+            'Screening.ScreeningID',
+            'Screening.SscreeningDate',
+            'Screening.Sstatus',
+            'Child.Cname',
+            'Parent.Pname',
+            'Screening_Result.SRscore',
+            'Screening_Result.SRriskLevel'
         );
 
     if ($startDate) {
-        $recentScreeningsQuery->where('screening.SscreeningDate', '>=', $startDate);
+        $recentScreeningsQuery->where('Screening.SscreeningDate', '>=', $startDate);
     }
     if ($search !== '') {
         $recentScreeningsQuery->where(function ($q) use ($search) {
-            $q->where('child.Cname', 'like', "%{$search}%")
-              ->orWhere('parent.Pname', 'like', "%{$search}%")
-              ->orWhere('parent.Pemail', 'like', "%{$search}%");
+            $q->where('Child.Cname', 'like', "%{$search}%")
+              ->orWhere('Parent.Pname', 'like', "%{$search}%")
+              ->orWhere('Parent.Pemail', 'like', "%{$search}%");
         });
     }
 
     $recentScreenings = $recentScreeningsQuery
-        ->orderByDesc('screening.SscreeningDate')
+        ->orderByDesc('Screening.SscreeningDate')
         ->limit(5)
         ->get();
 
     // Row 3 Right: Recent Parents (max 5)
-    $recentParentsQuery = DB::table('parent')
-        ->leftJoin('child', 'child.Pemail', '=', 'parent.Pemail')
+    $recentParentsQuery = DB::table('Parent')
+        ->leftJoin('Child', 'Child.Pemail', '=', 'Parent.Pemail')
         ->select(
-            'parent.Pemail',
-            'parent.Pname',
-            'parent.Pemailverified',
-            DB::raw('COUNT(child.ChildID) AS children_count')
+            'Parent.Pemail',
+            'Parent.Pname',
+            'Parent.Pemailverified',
+            DB::raw('COUNT(Child.ChildID) AS children_count')
         )
-        ->groupBy('parent.Pemail', 'parent.Pname', 'parent.Pemailverified');
+        ->groupBy('Parent.Pemail', 'Parent.Pname', 'Parent.Pemailverified');
 
     if ($search !== '') {
         $recentParentsQuery->where(function ($q) use ($search) {
-            $q->where('parent.Pname', 'like', "%{$search}%")
-              ->orWhere('parent.Pemail', 'like', "%{$search}%");
+            $q->where('Parent.Pname', 'like', "%{$search}%")
+              ->orWhere('Parent.Pemail', 'like', "%{$search}%");
         });
     }
 
     $recentParents = $recentParentsQuery
-        ->orderByDesc('parent.Pemailverified')
+        ->orderByDesc('Parent.Pemailverified')
         ->limit(5)
         ->get();
 
@@ -707,7 +707,7 @@ public function reportExport(Request $request)
     $parent = $this->getLoggedInParent();
     abort_unless($parent, 403, 'Please sign in as a parent to view reports.');
 
-    $children = DB::table('child')
+    $children = DB::table('Child')
         ->where('Pemail', $parent->Pemail)
         ->orderBy('Cname')
         ->get();
@@ -720,19 +720,19 @@ public function reportExport(Request $request)
     $bundle = null;
 
     if ($selectedChild) {
-        $screenings = DB::table('screening')
-            ->leftJoin('screening_result', 'screening_result.ScreeningID', '=', 'screening.ScreeningID')
-            ->where('screening.ChildID', $selectedChild->ChildID)
+        $screenings = DB::table('Screening')
+            ->leftJoin('Screening_Result', 'Screening_Result.ScreeningID', '=', 'Screening.ScreeningID')
+            ->where('Screening.ChildID', $selectedChild->ChildID)
             ->select(
-                'screening.ScreeningID',
-                'screening.ChildID',
-                'screening.SscreeningDate',
-                'screening.Sstatus',
-                'screening_result.SRscore',
-                'screening_result.SRriskLevel'
+                'Screening.ScreeningID',
+                'Screening.ChildID',
+                'Screening.SscreeningDate',
+                'Screening.Sstatus',
+                'Screening_Result.SRscore',
+                'Screening_Result.SRriskLevel'
             )
-            ->orderByDesc('screening.SscreeningDate')
-            ->orderByDesc('screening.ScreeningID')
+            ->orderByDesc('Screening.SscreeningDate')
+            ->orderByDesc('Screening.ScreeningID')
             ->get();
 
         $requestedScreeningId = (int) ($request->query('screening_id') ?? $request->query('screening') ?? 0);
@@ -779,29 +779,29 @@ public function parentReferralLetter(int $screeningId)
     abort_unless($parent, 403, 'Please sign in as a parent first.');
 
     // Ownership check ensures a parent can only open their own child's letter
-    $record = DB::table('screening')
-        ->join('child', 'child.ChildID', '=', 'screening.ChildID')
-        ->join('parent', 'parent.Pemail', '=', 'child.Pemail')
-        ->join('screening_result', 'screening_result.ScreeningID', '=', 'screening.ScreeningID')
-        ->where('screening.ScreeningID', $screeningId)
-        ->where('child.Pemail', $parent->Pemail)
+    $record = DB::table('Screening')
+        ->join('Child', 'Child.ChildID', '=', 'Screening.ChildID')
+        ->join('Parent', 'Parent.Pemail', '=', 'Child.Pemail')
+        ->join('Screening_Result', 'Screening_Result.ScreeningID', '=', 'Screening.ScreeningID')
+        ->where('Screening.ScreeningID', $screeningId)
+        ->where('Child.Pemail', $parent->Pemail)
         ->select(
-            'screening.ScreeningID',
-            'screening.ChildID',
-            'screening.SscreeningDate',
-            'screening.Sstatus',
-            'screening_result.SRscore',
-            'screening_result.SRriskLevel',
-            'child.Cname',
-            'child.Cdateofbirth',
-            'child.Cgender',
-            'child.CMykad',
-            'child.Crace',
-            'child.Cnotes',
-            'parent.Pname',
-            'parent.Pemail',
-            'parent.Paddress',
-            'parent.Poccupation'
+            'Screening.ScreeningID',
+            'Screening.ChildID',
+            'Screening.SscreeningDate',
+            'Screening.Sstatus',
+            'Screening_Result.SRscore',
+            'Screening_Result.SRriskLevel',
+            'Child.Cname',
+            'Child.Cdateofbirth',
+            'Child.Cgender',
+            'Child.CMykad',
+            'Child.Crace',
+            'Child.Cnotes',
+            'Parent.Pname',
+            'Parent.Pemail',
+            'Parent.Paddress',
+            'Parent.Poccupation'
         )
         ->first();
 
@@ -828,7 +828,7 @@ private function getLoggedInParent(): ?object
 {
     $userId = Auth::id() ?? session('user_id') ?? session('UserID');
     if ($userId) {
-        $parent = DB::table('parent')->where('UserID', $userId)->first();
+        $parent = DB::table('Parent')->where('UserID', $userId)->first();
         if ($parent) {
             return $parent;
         }
@@ -837,7 +837,7 @@ private function getLoggedInParent(): ?object
     foreach (['parent_email', 'pemail', 'Pemail', 'email'] as $key) {
         $email = session($key);
         if (is_string($email) && $email !== '') {
-            $parent = DB::table('parent')->where('Pemail', $email)->first();
+            $parent = DB::table('Parent')->where('Pemail', $email)->first();
             if ($parent) {
                 return $parent;
             }
@@ -878,15 +878,15 @@ private function buildScreeningReportBundle(object $record): array
         }
     }
 
-    $answers = DB::table('screening_answer')
-        ->join('screening_question', 'screening_question.QuestionID', '=', 'screening_answer.QuestionID')
-        ->where('screening_answer.ScreeningID', $record->ScreeningID)
-        ->orderBy('screening_question.QuestionNumber')
+    $answers = DB::table('Screening_Answer')
+        ->join('Screening_Question', 'Screening_Question.QuestionID', '=', 'Screening_Answer.QuestionID')
+        ->where('Screening_Answer.ScreeningID', $record->ScreeningID)
+        ->orderBy('Screening_Question.QuestionNumber')
         ->select(
-            'screening_question.QuestionNumber',
-            'screening_question.SQquestionText',
-            'screening_answer.SAanswerValue',
-            'screening_answer.AnswerNote'
+            'Screening_Question.QuestionNumber',
+            'Screening_Question.SQquestionText',
+            'Screening_Answer.SAanswerValue',
+            'Screening_Answer.AnswerNote'
         )
         ->get()
         ->map(function ($row) use ($reverseItems, $questionToDomain, $domainDefs) {
@@ -923,7 +923,7 @@ private function buildScreeningReportBundle(object $record): array
 
     $flaggedItems = $answers->where('is_flagged', true)->values();
 
-    $notes = DB::table('recommendation_note')
+    $notes = DB::table('Recommendation_Note')
         ->where('ScreeningID', $record->ScreeningID)
         ->where('Pemail', $record->Pemail)
         ->orderByDesc('SentDateTime')
@@ -931,14 +931,14 @@ private function buildScreeningReportBundle(object $record): array
         ->get();
 
     // Routine progress & rewards snapshot for the child
-    $progressStatuses = DB::table('activity_progress')
+    $progressStatuses = DB::table('Activity_Progress')
         ->where('ChildID', $record->ChildID)
         ->pluck('ActivityStatus');
 
     $routineSummary = [
         'completed'   => $progressStatuses->filter(fn ($s) => strtolower(trim((string) $s)) === 'completed')->count(),
         'in_progress' => $progressStatuses->filter(fn ($s) => strtolower(trim((string) $s)) === 'in progress')->count(),
-        'stars'       => (int) DB::table('reward')->where('ChildID', $record->ChildID)->sum('StarAwarded'),
+        'stars'       => (int) DB::table('Reward')->where('ChildID', $record->ChildID)->sum('StarAwarded'),
     ];
 
     $age = $record->Cdateofbirth
