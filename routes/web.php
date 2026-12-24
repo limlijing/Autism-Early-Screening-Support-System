@@ -93,10 +93,6 @@ Route::middleware(['auth', 'role:parent'])->prefix('parent')->group(function () 
         Route::get('/rewards', [ChildModeController::class, 'rewards'])->name('rewards');
         Route::post('/rewards', [ChildModeController::class, 'redeem'])->name('rewards.redeem');
     });
-    // BPPOKU Form
-    Route::get('/oku', [OkuController::class, 'index'])->name('parent.oku');
-    Route::get('/oku/{child}/edit', [OkuController::class, 'edit'])->whereNumber('child')->name('parent.oku.edit');
-    Route::post('/oku/{child}', [OkuController::class, 'save'])->whereNumber('child')->name('parent.oku.save');
 
     // Daily Routine (was routine/parent/routine.php, daily.php, customise.php, add_activity.php, requests.php, progress.php)
     Route::get('/routine', [RoutineController::class, 'index'])->name('parent.routine');
