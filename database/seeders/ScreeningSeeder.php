@@ -49,14 +49,14 @@ class ScreeningSeeder extends Seeder
         ];
 
         foreach ($questions as $number => $text) {
-            DB::table('Screening_Question')->updateOrInsert(
-                ['QuestionNumber' => $number],
-                [
+            if (!DB::table('Screening_Question')->where('QuestionNumber', $number)->exists()) {
+                DB::table('Screening_Question')->insert([
+                    'QuestionNumber' => $number,
                     'Ausername' => $adminUsername,
                     'SQquestionText' => $text,
                     'SQactiveStatus' => 1,
-                ]
-            );
+                ]);
+            }
         }
     }
 }

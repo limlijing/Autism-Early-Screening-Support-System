@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 
-Route::get('/', fn() => redirect()->route('choose-mode'));
+Route::redirect('/', '/choose-mode');
 Route::get('/choose-mode', [AuthController::class, 'showChooseMode'])->name('choose-mode');
 
 /*
