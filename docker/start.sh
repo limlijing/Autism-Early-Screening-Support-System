@@ -33,4 +33,9 @@ php artisan config:cache
 php artisan route:cache
 php artisan view:cache
 
+# Re-apply ownership AFTER artisan commands so Apache (www-data) can write sessions, views, cache, and logs
+touch storage/logs/laravel.log
+chown -R www-data:www-data storage bootstrap/cache
+chmod -R 775 storage bootstrap/cache
+
 exec apache2-foreground
