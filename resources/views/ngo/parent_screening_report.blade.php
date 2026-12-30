@@ -216,14 +216,15 @@
     </style>
 </head>
 <body>
-    <!-- Top Bar -->
+        <!-- Top Bar -->
     <header class="report-topbar no-print">
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mx-auto" style="max-width: 980px;">
             <div class="d-flex align-items-center gap-2">
-                <a href="{{ url()->previous() !== url()->current() ? url()->previous() : url('/') }}" class="btn-aess-outline py-1 px-2">
-                    <i class="bi bi-arrow-left"></i>
-                    <span>Back</span>
-                </a>
+                <a href="{{ route('parent.home') }}" class="btn-aess-outline py-1 px-2">
+    <i class="bi bi-arrow-left"></i>
+    <span>Back</span>
+</a>
+
                 <div class="ms-1">
                     <div class="fw-bold" style="color: var(--aess-primary);">Early Support &middot; Screening Report</div>
                     <div class="small text-muted">Parent Mode &middot; M-CHAT-R Assessment</div>
@@ -246,6 +247,7 @@
             @endif
         </div>
     </header>
+
 
     <main class="report-wrap">
         <!-- Print-Only Official Header -->
