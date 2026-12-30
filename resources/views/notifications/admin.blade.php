@@ -187,27 +187,51 @@
         <div class="ngo-alert-flash">{{ session('message') }}</div>
     @endif
 
-    <div class="ngo-toolbar">
+        <div class="ngo-toolbar">
         <div class="ngo-filter-tabs">
             <button type="button" class="ngo-filter-btn active" onclick="filterNotifs('all', this)">
                 All <span class="ngo-count-pill pill-blue" id="countAll">0</span>
             </button>
             <button type="button" class="ngo-filter-btn" onclick="filterNotifs('high_risk', this)">
-             High Risk Case <span class="ngo-count-pill pill-red" id="countHighRisk">0</span>
-         </button>
-         <button type="button" class="ngo-filter-btn" onclick="filterNotifs('screening', this)">
-             Screening Result <span class="ngo-count-pill pill-sky" id="countScreening">0</span>
-         </button>
+                High Risk Case <span class="ngo-count-pill pill-red" id="countHighRisk">0</span>
+            </button>
+            <button type="button" class="ngo-filter-btn" onclick="filterNotifs('screening', this)">
+                Screening Result <span class="ngo-count-pill pill-sky" id="countScreening">0</span>
+            </button>
             <button type="button" class="ngo-filter-btn" onclick="filterNotifs('system', this)">
                 System <span class="ngo-count-pill pill-purple" id="countSystem">0</span>
             </button>
         </div>
 
-        <form method="POST" action="{{ route('admin.notifications.readAll') }}" style="margin:0;">
-            @csrf
-            <button type="submit" class="ngo-mark-all-btn">&#10003; Mark all as read</button>
-        </form>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px;">
+            <form method="GET" action="{{ route('admin.notifications') }}"
+                  style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0;">
+                <select name="status" onchange="this.form.submit()"
+                        style="padding: 6px 10px; border-radius: 10px; border: 1px solid #e2e8f0; background: #ffffff; color: #334155; font-size: 0.82rem; font-weight: 600; cursor: pointer;">
+                    <option value="all" {{ ($status ?? 'all') === 'all' ? 'selected' : '' }}>All Status</option>
+                    <option value="unread" {{ ($status ?? 'all') === 'unread' ? 'selected' : '' }}>Unread</option>
+                    <option value="read" {{ ($status ?? 'all') === 'read' ? 'selected' : '' }}>Read</option>
+                </select>
+
+                <select name="sort" onchange="this.form.submit()"
+                        style="padding: 6px 10px; border-radius: 10px; border: 1px solid #e2e8f0; background: #ffffff; color: #334155; font-size: 0.82rem; font-weight: 600; cursor: pointer;">
+                    <option value="newest" {{ ($sort ?? 'newest') === 'newest' ? 'selected' : '' }}>Newest First</option>
+                    <option value="oldest" {{ ($sort ?? 'newest') === 'oldest' ? 'selected' : '' }}>Oldest First</option>
+                </select>
+
+                @if (($status ?? 'all') !== 'all' || ($sort ?? 'newest') !== 'newest')
+                    <a href="{{ route('admin.notifications') }}"
+                       style="font-size: 0.8rem; color: #64748b; text-decoration: none; font-weight: 600;">Reset</a>
+                @endif
+            </form>
+
+            <form method="POST" action="{{ route('admin.notifications.readAll') }}" style="margin:0;">
+                @csrf
+                <button type="submit" class="ngo-mark-all-btn">&#10003; Mark all as read</button>
+            </form>
+        </div>
     </div>
+
 
     <div class="ngo-split-grid">
         <div class="ngo-list-col" id="notifList"></div>

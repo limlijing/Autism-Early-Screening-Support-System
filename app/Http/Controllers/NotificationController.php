@@ -81,57 +81,78 @@ class NotificationController extends Controller
         $user = $request->user();
         $readIds = $this->readIds($user->UserID);
 
-        $notifications = SystemNotification::where('UserID', $user->UserID)
-            ->orderByDesc('NotificationDate')
-            ->orderByDesc('NotificationID')
-            ->get()
-            ->map(function ($n) use ($readIds) {
-                $msg = (string) $n->NotificationMessage;
-                $n->is_read = in_array((int) $n->NotificationID, $readIds, true);
+        $sort = $request->query('sort', 'newest');
+        if (!in_array($sort, ['newest', 'oldest'], true)) {
+            $sort = 'newest';
+        }
 
-                // Parse metadata from notification message
-                $riskLevel = null;
-                $score = null;
-                $childName = null;
-                $childId = null;
-                $screeningId = null;
+        $status = $request->query('status', 'all');
+        if (!in_array($status, ['all', 'unread', 'read'], true)) {
+            $status = 'all';
+        }
 
-                if (preg_match('/\((Low Risk|Moderate Risk|High Risk),\s*Score:\s*(\d+)\/\d+\)\s*completed for\s*(.+?)\./i', $msg, $m)) {
-                    $riskLevel = $m[1];
-                    $score = (int) $m[2];
-                    $childName = trim($m[3]);
+        $query = SystemNotification::where('UserID', $user->UserID);
 
-                    $child = DB::table('Child')->where('Cname', $childName)->first();
-                    if ($child) {
-                        $childId = (int) $child->ChildID;
-                        $screening = DB::table('Screening')
-                            ->join('Screening_Result', 'Screening_Result.ScreeningID', '=', 'Screening.ScreeningID')
-                            ->where('Screening.ChildID', $childId)
-                            ->where('Screening_Result.SRscore', $score)
-                            ->orderByDesc('Screening.ScreeningID')
-                            ->first();
-                        $screeningId = $screening ? (int) $screening->ScreeningID : null;
-                    }
+        if ($sort === 'oldest') {
+            $query->orderBy('NotificationDate')->orderBy('NotificationID');
+        } else {
+            $query->orderByDesc('NotificationDate')->orderByDesc('NotificationID');
+        }
+
+        $allNotifications = $query->get()->map(function ($n) use ($readIds) {
+            $msg = (string) $n->NotificationMessage;
+            $n->is_read = in_array((int) $n->NotificationID, $readIds, true);
+
+            // Parse metadata from notification message
+            $riskLevel = null;
+            $score = null;
+            $childName = null;
+            $childId = null;
+            $screeningId = null;
+
+            if (preg_match('/\((Low Risk|Moderate Risk|High Risk),\s*Score:\s*(\d+)\/\d+\)\s*completed for\s*(.+?)\./i', $msg, $m)) {
+                $riskLevel = $m[1];
+                $score = (int) $m[2];
+                $childName = trim($m[3]);
+
+                $child = DB::table('Child')->where('Cname', $childName)->first();
+                if ($child) {
+                    $childId = (int) $child->ChildID;
+                    $screening = DB::table('Screening')
+                        ->join('Screening_Result', 'Screening_Result.ScreeningID', '=', 'Screening.ScreeningID')
+                        ->where('Screening.ChildID', $childId)
+                        ->where('Screening_Result.SRscore', $score)
+                        ->orderByDesc('Screening.ScreeningID')
+                        ->first();
+                    $screeningId = $screening ? (int) $screening->ScreeningID : null;
                 }
+            }
 
-                $n->notification_type = match (true) {
-                    stripos($msg, 'High Risk') !== false => 'HighRiskAlert',
-                    stripos($msg, 'Screening') !== false => 'ScreeningResult',
-                    default => 'SystemUpdate',
-                };
-                $n->child_id = $childId;
-                $n->child_name = $childName;
-                $n->screening_id = $screeningId;
-                $n->risk_level = $riskLevel;
-                $n->score = $score;
+            $n->notification_type = match (true) {
+                stripos($msg, 'High Risk') !== false => 'HighRiskAlert',
+                stripos($msg, 'Screening') !== false => 'ScreeningResult',
+                default => 'SystemUpdate',
+            };
+            $n->child_id = $childId;
+            $n->child_name = $childName;
+            $n->screening_id = $screeningId;
+            $n->risk_level = $riskLevel;
+            $n->score = $score;
 
-                return $n;
-            });
+            return $n;
+        });
 
-        $unreadCount = $notifications->where('is_read', false)->count();
+        $unreadCount = $allNotifications->where('is_read', false)->count();
 
-        return view('notifications.admin', compact('notifications', 'unreadCount'));
+        $notifications = match ($status) {
+            'unread' => $allNotifications->where('is_read', false)->values(),
+            'read' => $allNotifications->where('is_read', true)->values(),
+            default => $allNotifications,
+        };
+
+        return view('notifications.admin', compact('notifications', 'unreadCount', 'sort', 'status'));
     }
+
 
     public function markRead(Request $request, SystemNotification $notification): RedirectResponse
     {
