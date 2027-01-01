@@ -44,7 +44,7 @@ class ChildModeController extends Controller
             ->with('messageType', 'error');
     }
 
-    // ------------------------------------------------------------------ Home
+    //Home
     public function home(Request $request)
     {
         $child = $this->child($request);
@@ -87,7 +87,7 @@ class ChildModeController extends Controller
         return redirect()->route('child.task');
     }
 
-    // ------------------------------------------------------- Task with timer
+    // Task with timer
     public function task(Request $request)
     {
         $child = $this->child($request);
@@ -140,7 +140,7 @@ class ChildModeController extends Controller
         return view('child.done', ['child' => $child]);
     }
 
-    // ----------------------------------------------------------------- Break
+    //  Break
     public function breakPage(Request $request)
     {
         $child = $this->child($request);
@@ -177,7 +177,7 @@ class ChildModeController extends Controller
             ->with('notice', 'Okay. Your parent knows you need a break.');
     }
 
-    // -------------------------------------------------------- Change Activity
+    // Change Activity
     public function changePage(Request $request)
     {
         $child = $this->child($request);
@@ -220,7 +220,7 @@ class ChildModeController extends Controller
             ->with('notice', 'Your request was sent. Please wait for your parent.');
     }
 
-    // ------------------------------------------------------------ Urgent help
+    //Urgent help
     public function help(Request $request)
     {
         $child = $this->child($request);
@@ -254,7 +254,7 @@ class ChildModeController extends Controller
         return redirect()->route('child.help', ['sent' => 1]);
     }
 
-    // -------------------------------------------------------------- My Tasks
+    //  My Tasks
     public function tasks(Request $request)
     {
         $child = $this->child($request);
@@ -273,7 +273,7 @@ class ChildModeController extends Controller
         ]);
     }
 
-    // --------------------------------------------------------------- Rewards
+    //  Rewards
     public function rewards(Request $request)
     {
         $child = $this->child($request);

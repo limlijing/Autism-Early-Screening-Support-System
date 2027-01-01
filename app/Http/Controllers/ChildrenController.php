@@ -64,7 +64,7 @@ class ChildrenController extends Controller
         return redirect()->route('parent.children');
     }
 
-    // ------------------------------------------------------ Add / Edit Child
+    // Add / Edit Child
     public function create()
     {
         return view('parent.children.form', ['child' => null]);
